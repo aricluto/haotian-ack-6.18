@@ -1,0 +1,17 @@
+# SPDX-License-Identifier: GPL-2.0-only
+ccflags-y += -I$(srctree)/$(src)
+ccflags-y += -I$(srctree)/$(src)/tcm
+ccflags-y += -DTOUCH_THP_SUPPORT -DTOUCH_FOD_SUPPORT
+ccflags-y += -DTOUCH_SENSORHUB_SUPPORT -DTOUCH_SPI_CS_CLK_DELAY
+ccflags-y += -DCONFIG_TRUSTED_TOUCH
+obj-$(CONFIG_XIAOMI_TOUCH_SYNA_TCM2) += synaptics_tcm2.o
+synaptics_tcm2-y := syna_tcm2.o syna_tcm2_cdev.o \
+ tcm/synaptics_touchcom_core_v1.o tcm/synaptics_touchcom_core_v2.o \
+ tcm/synaptics_touchcom_func_base.o tcm/synaptics_touchcom_func_touch.o \
+ tcm/synaptics_touchcom_func_reflash.o tcm/synaptics_touchcom_func_romboot.o \
+ syna_tcm2_platform_spi.o syna_tcm2_sysfs.o syna_tcm2_testing.o syna_xiaomi_driver.o
+synaptics_tcm2-y += qts/qts_core.o
+# Keep the original optional interfaces enabled for the external haotian build.
+ccflags-y += -DCONFIG_TOUCHSCREEN_SYNA_TCM2_SYSFS
+ccflags-y += -DCONFIG_TOUCHSCREEN_SYNA_TCM2_REFLASH
+ccflags-y += -DCONFIG_TOUCHSCREEN_SYNA_TCM2_TESTING

@@ -1,0 +1,6 @@
+# SPDX-License-Identifier: GPL-2.0-only
+ccflags-y += -I$(AUDIO_ROOT)/include -I$(AUDIO_ROOT)/include/uapi/audio
+ccflags-y += $(INCS)
+ccflags-$(CONFIG_TARGET_PRODUCT_HAOTIAN) += -DCONFIG_TARGET_PRODUCT_HAOTIAN=1
+obj-$(CONFIG_SND_SOC_CS35L43) += cs35l43_dlkm.o
+cs35l43_dlkm-y := cs35l43.o cs35l43-i2c.o cs35l43-tables.o cs35l43-cal.o wm_adsp.o

@@ -1,0 +1,5 @@
+filegroup(
+    name = "headers",
+    srcs = ["ipclite-signals.h"],
+    visibility = ["//visibility:public"],
+)

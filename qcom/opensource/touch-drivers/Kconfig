@@ -1,0 +1,55 @@
+#
+# Goodix GT9xx Touchscreen driver
+#
+config TOUCHSCREEN_GT9XX
+	bool "Goodix touchpanel GT9xx series"
+	depends on I2C
+	help
+	  Say Y here if you have a Goodix GT9xx touchscreen
+	  controller.
+
+          If unsure, say N.
+
+config TOUCHSCREEN_GT9XX_UPDATE
+	tristate "Goodix GT9xx touch controller auto update support"
+	depends on TOUCHSCREEN_GT9XX
+	default n
+	help
+	  Enable this for support firmware update.
+
+	  Say Y here if you want update touch controller firmware.
+
+	  If unsure, say N.
+
+config TOUCHSCREEN_GT9XX_DEBUG
+	tristate "Goodix GT9xx Tools for debuging"
+	depends on TOUCHSCREEN_GT9XX
+	default n
+	help
+	  This implement interface support for Goodix GT9xx
+	  touchscreen debug.
+
+	  Say Y here if you want to have a Android app debug interface
+	  to your system.
+
+	  If unsure, say N.
+
+# SPDX-License-Identifier: GPL-2.0-only
+menu "External Xiaomi touchscreen modules"
+config XIAOMI_TOUCH_EXTERNAL
+	bool "Build external Xiaomi touch framework"
+	depends on MODULES && INPUT_TOUCHSCREEN && QCOM_PANEL_EVENT_NOTIFIER
+	depends on !TOUCHSCREEN_XIAOMI_TOUCHFEATURE
+	depends on !TOUCHSCREEN_SYNA_TCM2 && !TOUCHSCREEN_GOODIX_BRL_9916K
+	default n
+
+config XIAOMI_TOUCH_SYNA_TCM2
+	tristate "External haotian Synaptics TCM2 touchscreen"
+	depends on XIAOMI_TOUCH_EXTERNAL && SPI && m
+	default n
+
+config XIAOMI_TOUCH_GOODIX_9916K
+	tristate "External warsaw Goodix 9916K touchscreen"
+	depends on XIAOMI_TOUCH_EXTERNAL && SPI && I2C && m
+	default n
+endmenu

@@ -1,0 +1,5 @@
+package(default_visibility = ["//kernel/xiaomi/sm8750:__pkg__"])
+
+load(":build/kgsl_defs.bzl", "define_target_modules")
+
+define_target_modules()

@@ -1,0 +1,14 @@
+ifeq ($(CONFIG_ARCH_SUN), y)
+	include $(AUDIO_ROOT)/config/sunauto.conf
+	export INCS += -include $(AUDIO_ROOT)/config/sunautoconf.h
+endif
+
+obj-y := dsp/ ipc/ soc/ asoc/ asoc/codecs/ asoc/codecs/lpass-cdc/ asoc/codecs/bolero/ asoc/codecs/wcd939x/ asoc/codecs/wsa884x/ asoc/codecs/wcd938x/ asoc/codecs/wsa883x/ asoc/codecs/wcd937x/ asoc/codecs/wcd9378/ asoc/codecs/qmp1000/ asoc/codecs/tfa986x/ asoc/codecs/cs35l43/
+
+# Match the external configuration for the optional SDCA helper declarations.
+ifneq ($(filter y m,$(CONFIG_SND_SOC_SDCA_REGISTERS)),)
+subdir-ccflags-y += -DCONFIG_SND_SOC_SDCA_REGISTERS_MODULE=1
+endif
+
+# Device configuration for the legacy Make/Android external module build.
+subdir-ccflags-$(CONFIG_TARGET_PRODUCT_HAOTIAN) += -DCONFIG_TARGET_PRODUCT_HAOTIAN=1
