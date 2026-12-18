@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Option A Pure Overlay config generator for haotian (SM8750) ACK 7.3.2.
+"""Option A Pure Overlay config generator for haotian (SM8750) ACK (6.18 / 7.3).
 
 Strictly starts from `make ARCH=arm64 gki_defconfig`, overlays the controlled
 fragments via scripts/kconfig/merge_config.sh, runs olddefconfig, and audits
@@ -7,11 +7,14 @@ the resulting .config against the pristine native GKI build (/out-gki/.config)
 so that no core GKI switch regresses unexpectedly.
 
 Fragments:
-  configs/haotian-7.3.config    -- permanent SM8750/haotian overlay (disables
+  configs/haotian-<ver>.config  -- permanent SM8750/haotian overlay (disables
                                    unrelated SoCs and colliding upstream
                                    *-sm8750 clk/pinctrl/interconnect drivers)
   configs/haotian-bringup.config-- temporary bring-up diagnostics (UBSAN non-trap
                                    + pstore/ramoops)
+
+Select the kernel line with --kernel {7.3,6.18} or the KVER environment
+variable (default: 7.3, preserving the original 7.3 behaviour).
 """
 import argparse
 import os
@@ -21,10 +24,20 @@ import subprocess
 import sys
 
 ROOT = "/home/aric/h17/gki-7.3"
-SRC = os.path.join(ROOT, "kernel-7.3")
-DEFAULT_OUT = os.path.join(ROOT, "out-gki-bringup")
-NATIVE_GKI_CONFIG = os.path.join(ROOT, "out-gki", ".config")
-FRAG_DEVICE = os.path.join(ROOT, "configs", "haotian-7.3.config")
+KERNELS = {
+    "7.3": {
+        "src": os.path.join(ROOT, "kernel-7.3"),
+        "out": os.path.join(ROOT, "out-gki-bringup"),
+        "native": os.path.join(ROOT, "out-gki", ".config"),
+        "frag": os.path.join(ROOT, "configs", "haotian-7.3.config"),
+    },
+    "6.18": {
+        "src": os.path.join(ROOT, "kernel-6.18"),
+        "out": os.path.join(ROOT, "out-gki-bringup-618"),
+        "native": os.path.join(ROOT, "out-gki-618", ".config"),
+        "frag": os.path.join(ROOT, "configs", "haotian-6.18.config"),
+    },
+}
 FRAG_BRINGUP = os.path.join(ROOT, "configs", "haotian-bringup.config")
 CLANG_BIN = "/home/aric/h17/neoteric/prebuilts/clang/host/linux-x86/clang-r596125/bin"
 
@@ -55,11 +68,17 @@ REQUIRED_OFF = ["CONFIG_UBSAN_TRAP"]
 # Must be explicitly present in haotian-7.3.config. These are ONLY =m
 # vendor/upstream driver collisions or unrelated-SoC =m modules; no =y core
 # GKI symbol may ever appear here.
-REQUIRED_DISABLES = [
-    "PINCTRL_SM8750", "INTERCONNECT_QCOM_SM8750",
-    "SM_CAMCC_8750", "SM_DISPCC_8750", "SM_GCC_8750", "SM_GPUCC_8750",
-    "SM_TCSRCC_8750", "SM_VIDEOCC_8750",
-]
+REQUIRED_DISABLES = {
+    "7.3": [
+        "PINCTRL_SM8750", "INTERCONNECT_QCOM_SM8750",
+        "SM_CAMCC_8750", "SM_DISPCC_8750", "SM_GCC_8750", "SM_GPUCC_8750",
+        "SM_TCSRCC_8750", "SM_VIDEOCC_8750",
+    ],
+    "6.18": [
+        "PINCTRL_SM8750", "INTERCONNECT_QCOM_SM8750",
+        "SM_DISPCC_8750", "SM_GCC_8750", "SM_TCSRCC_8750",
+    ],
+}
 
 UNRELATED_SOC_TOKENS = {
     "GLYMUR", "KAANAPALI", "MILOS", "NORD", "SHIKRA", "ELIZA", "HAWI",
@@ -113,29 +132,39 @@ def is_forbidden_soc_symbol(sym):
 def main():
     ap = argparse.ArgumentParser(description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--out", default=DEFAULT_OUT, help="output build dir (O=)")
-    ap.add_argument("--native", default=NATIVE_GKI_CONFIG,
+    ap.add_argument("--kernel", choices=sorted(KERNELS),
+                    default=os.environ.get("KVER", "7.3"),
+                    help="kernel line (default: $KVER or 7.3)")
+    ap.add_argument("--out", default=None, help="output build dir (O=)")
+    ap.add_argument("--native", default=None,
                     help="pristine native gki_defconfig .config for audit baseline")
     args = ap.parse_args()
 
-    out = os.path.abspath(args.out)
+    kcfg = KERNELS[args.kernel]
+    src = kcfg["src"]
+    frag_device = kcfg["frag"]
+    out = os.path.abspath(args.out or kcfg["out"])
+    native = args.native or kcfg["native"]
+    frag_name = os.path.basename(frag_device)
     os.makedirs(out, exist_ok=True)
     env = os.environ.copy()
     env["PATH"] = CLANG_BIN + ":" + env.get("PATH", "")
 
-    make_base = ["make", "-C", SRC, "ARCH=arm64", "O=" + out,
+    make_base = ["make", "-C", src, "ARCH=arm64", "O=" + out,
                  "LLVM=1", "LLVM_IAS=1"]
 
     # 0. sanity: fragment policy checks
-    dev_text = open(FRAG_DEVICE).read()
+    dev_text = open(frag_device).read()
     bad_y = [l for l in dev_text.splitlines()
              if CFG_RE.match(l) and l.endswith("=y")]
     if bad_y:
-        raise SystemExit("haotian-7.3.config must not set any symbol =y: %r" % bad_y[:5])
-    for sym in REQUIRED_DISABLES:
+        raise SystemExit("%s must not set any symbol =y: %r" %
+                         (frag_name, bad_y[:5]))
+    for sym in REQUIRED_DISABLES[args.kernel]:
         if ("# CONFIG_%s is not set" % sym) not in dev_text:
-            raise SystemExit("haotian-7.3.config missing explicit disable: " + sym)
-    for frag in (FRAG_DEVICE, FRAG_BRINGUP):
+            raise SystemExit("%s missing explicit disable: %s" %
+                             (frag_name, sym))
+    for frag in (frag_device, FRAG_BRINGUP):
         if not os.path.isfile(frag):
             raise SystemExit("missing fragment: " + frag)
 
@@ -145,38 +174,38 @@ def main():
     shutil.copy2(base_cfg, os.path.join(out, ".config.gki-defconfig-base"))
 
     # 2. merge fragments (merge_config.sh, no implicit make) then olddefconfig
-    merge = os.path.join(SRC, "scripts", "kconfig", "merge_config.sh")
+    merge = os.path.join(src, "scripts", "kconfig", "merge_config.sh")
     merge_env = env.copy()
     merge_env["KCONFIG_CONFIG"] = base_cfg
-    run([merge, "-m", "-O", out, base_cfg, FRAG_DEVICE, FRAG_BRINGUP],
+    run([merge, "-m", "-O", out, base_cfg, frag_device, FRAG_BRINGUP],
         env=merge_env)
     run(make_base + ["olddefconfig"], env=env)
 
     # 3. parse final config and audit
     new = parse_config(base_cfg)
-    if not os.path.isfile(args.native):
-        raise SystemExit("native reference config missing: " + args.native)
-    ref = parse_config(args.native)
+    if not os.path.isfile(native):
+        raise SystemExit("native reference config missing: " + native)
+    ref = parse_config(native)
 
     lines = []
     def emit(s=""):
         print(s, flush=True)
         lines.append(s)
 
-    emit("=== Option A config audit: %s ===" % base_cfg)
-    emit("baseline: %s" % args.native)
+    emit("=== Option A config audit (%s): %s ===" % (args.kernel, base_cfg))
+    emit("baseline: %s" % native)
     failures = []
 
     # 3a. fragment must never disable a native gki =y symbol.
-    dev_cfg = parse_config(FRAG_DEVICE)
+    dev_cfg = parse_config(frag_device)
     frag_bad = []
     for sym, val in dev_cfg.items():
         if val == "n" and ref.get(sym) == "y" and sym not in ALLOWED_DIAGNOSTIC_DELTAS:
             frag_bad.append(sym)
     if frag_bad:
         for sym in sorted(frag_bad):
-            failures.append("haotian-7.3.config disables native GKI =y symbol: %s" %
-                            sym)
+            failures.append("%s disables native GKI =y symbol: %s" %
+                            (frag_name, sym))
             emit("  FRAGMENT-DISABLES-GKI-Y: %s" % sym)
 
     # 3b. FULL per-key comparison of EVERY native gki_defconfig =y symbol.

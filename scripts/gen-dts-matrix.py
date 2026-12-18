@@ -1,16 +1,21 @@
 #!/usr/bin/env python3
-"""Generate haotian DTS <-> ACK 7.3 driver readiness matrix.
+"""Generate haotian DTS <-> ACK (6.18/7.3) driver readiness matrix.
 
 Parses every compatible string from the stock runtime FDT dump, cross-references:
   * 6.6 sun_perf kernel source tree  (/home/aric/h17/neoteric/kernel/xiaomi/sm8750)
   * 6.6 OOT module repo             (/home/aric/h17/neoteric/kernel/xiaomi/sm8750-modules)
-  * prebuilt haotian-kernel modules (vendor_ramdisk / vendor_dlkm / system_dlkm)
-  * current ACK 7.3 bring-up build  (.ko + modules.builtin.modinfo in out-gki-bringup)
+  * prebuilt 6.6.163 golden modules (haotian-kernel vendor_ramdisk/vendor_dlkm/system_dlkm)
+  * current ACK bring-up build      (.ko + modules.builtin.modinfo)
 and classifies every compatible into Phase 1 / Phase 3A / 3B / 3C / Phase 4 /
 Ignore-Other-SoC.
 
-Output: /home/aric/haotian-notes/mainline/docs/ACK-73-DTS-MATRIX.md
+Select kernel line with --kernel {7.3,6.18} or KVER= (default: 7.3).
+
+Outputs:
+  /home/aric/haotian-notes/mainline/docs/ACK-73-DTS-MATRIX.md
+  /home/aric/haotian-notes/mainline/docs/ACK-73-GOLDEN-6.6.163.md
 """
+import argparse
 import os
 import re
 import sys
@@ -21,8 +26,15 @@ DTS = "/home/aric/haotian-notes/mainline/private/evidence-20261206-152206/sys/ru
 TREE_66 = "/home/aric/h17/neoteric/kernel/xiaomi/sm8750"
 OOT_66 = "/home/aric/h17/neoteric/kernel/xiaomi/sm8750-modules"
 PREBUILT = "/home/aric/h17/neoteric/device/xiaomi/haotian-kernel"
-OUT_73 = os.path.join(ROOT, "out-gki-bringup")
-OUT_DOC = "/home/aric/haotian-notes/mainline/docs/ACK-73-DTS-MATRIX.md"
+KERNELS = {
+    "7.3": os.path.join(ROOT, "out-gki-bringup"),
+    "6.18": os.path.join(ROOT, "out-gki-bringup-618"),
+}
+OUT_DOCS = {
+    "7.3": "/home/aric/haotian-notes/mainline/docs/ACK-73-DTS-MATRIX.md",
+    "6.18": "/home/aric/haotian-notes/mainline/docs/ACK-73-DTS-MATRIX.md",
+}
+GOLDEN_DOC = "/home/aric/haotian-notes/mainline/docs/ACK-73-GOLDEN-6.6.163.md"
 
 CATEGORIES = [
     "Phase 1A",
@@ -419,6 +431,16 @@ def index_builtin_modinfo(path, index):
 # Main
 # ---------------------------------------------------------------------------
 def main():
+    ap = argparse.ArgumentParser(description=__doc__,
+                                 formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--kernel", choices=sorted(KERNELS),
+                    default=os.environ.get("KVER", "7.3"),
+                    help="kernel line (default: $KVER or 7.3)")
+    args = ap.parse_args()
+    kver = args.kernel
+    out_dir = KERNELS[kver]
+    out_doc = OUT_DOCS[kver]
+
     print("Parsing %s ..." % DTS, file=sys.stderr)
     compat, raw_unique, norm_count = parse_dts_compatibles(DTS)
     compat_set = set(compat)
@@ -440,12 +462,15 @@ def main():
         else:
             pre_counts[layer] = 0
 
-    print("Indexing current 7.3 out-gki-bringup ...", file=sys.stderr)
+    print("Indexing current %s build %s ..." % (kver, out_dir), file=sys.stderr)
     cur_idx = {c: [] for c in compat}
-    ko_count_73 = 0
-    if os.path.isdir(OUT_73):
-        ko_count_73 = index_ko_tree(OUT_73, "out-gki-bringup", cur_idx)
-    index_builtin_modinfo(os.path.join(OUT_73, "modules.builtin.modinfo"), cur_idx)
+    cur_label = "out-gki-bringup-%s" % kver.replace(".", "")
+    if kver == "7.3":
+        cur_label = "out-gki-bringup"
+    ko_count_cur = 0
+    if os.path.isdir(out_dir):
+        ko_count_cur = index_ko_tree(out_dir, cur_label, cur_idx)
+    index_builtin_modinfo(os.path.join(out_dir, "modules.builtin.modinfo"), cur_idx)
 
     # classify
     cat_map = {c: classify(c) for c in compat}
@@ -470,17 +495,18 @@ def main():
 
     # write markdown
     L = []
-    L.append("# haotian DTS ↔ ACK 7.3 驱动齐备性矩阵")
+    L.append("# haotian DTS ↔ ACK %s 驱动齐备性矩阵" % kver)
     L.append("")
     L.append("> 由 `h17/gki-7.3/scripts/gen-dts-matrix.py` 自动生成（只读审计，不改内核代码）。")
     L.append("> 输入真机设备树：`%s`" % DTS)
+    L.append("> 目标内核版本：`%s`（主线 android17-6.18 / 后续 7.3）" % kver)
     L.append(">")
     L.append("> 交叉参照：")
     L.append("> - 6.6 `sun_perf` 源码树：`%s`" % TREE_66)
     L.append("> - 6.6 树外模块仓库：`%s`" % OOT_66)
-    L.append("> - 原厂预编译模块：`%s/{vendor_ramdisk,vendor_dlkm,system_dlkm}`" % PREBUILT)
-    L.append("> - 当前 `haotian/ack-7.3-bringup` 构建：`%s`（%d 个 `.ko`）" %
-             (OUT_73, ko_count_73))
+    L.append("> - 6.6.163 金标准预编译模块：`%s/{vendor_ramdisk,vendor_dlkm,system_dlkm}`" % PREBUILT)
+    L.append("> - 当前 ACK %s bring-up 构建：`%s`（%d 个 `.ko`）" %
+             (kver, out_dir, ko_count_cur))
     L.append("")
     L.append("## 统计汇总")
     L.append("")
@@ -508,12 +534,12 @@ def main():
              (sum(1 for c in compat if tree66_idx[c]), total_norm))
     L.append("- 6.6 OOT `sm8750-modules` 源码命中 compatible：%d / %d" %
              (sum(1 for c in compat if oot66_idx[c]), total_norm))
-    L.append("- 原厂预编译命中 compatible：%d / %d（vendor_ramdisk %d `.ko`、vendor_dlkm %d `.ko`、system_dlkm %d `.ko`）" %
+    L.append("- 6.6.163 金标准命中 compatible：%d / %d（vendor_ramdisk %d `.ko`、vendor_dlkm %d `.ko`、system_dlkm %d `.ko`）" %
              (sum(1 for c in compat if pre_idx[c]), total_norm,
               pre_counts.get("vendor_ramdisk", 0), pre_counts.get("vendor_dlkm", 0),
               pre_counts.get("system_dlkm", 0)))
-    L.append("- 当前 7.3 bring-up 命中 compatible：%d / %d（%d 个 `.ko` 被 alias 命中）" %
-             (sum(1 for c in compat if cur_idx[c]), total_norm, len(cur_modules_matched)))
+    L.append("- 当前 %s bring-up 命中 compatible：%d / %d（%d 个 `.ko` 被 alias 命中）" %
+             (kver, sum(1 for c in compat if cur_idx[c]), total_norm, len(cur_modules_matched)))
     L.append("- 6.6 源码/预编译三方均无命中（需重点确认或忽略）：%d" % len(missing_all))
     L.append("")
     L.append("## 分类定义")
@@ -525,8 +551,8 @@ def main():
     L.append("")
     L.append("- `6.6 src`：6.6 `sun_perf` 源码树中包含该 compatible 的 `.c/.h` 相对路径。")
     L.append("- `6.6 OOT`：6.6 `sm8750-modules` 树外仓库中包含该 compatible 的 `.c/.h` 相对路径。")
-    L.append("- `Prebuilt`：原厂 `haotian-kernel` 预编译 `.ko`（格式 `layer:module`，按 modinfo `alias=of:` 匹配）。")
-    L.append("- `7.3 bringup`：当前 `out-gki-bringup` 的 `.ko` 或 `modules.builtin.modinfo` 匹配；`-` 表示尚未移植（纯基线正常状态）。")
+    L.append("- `6.6.163 金标准`：6.6.163 `haotian-kernel` 预编译 `.ko`（格式 `layer:module`，按 modinfo `alias=of:` 匹配）。")
+    L.append("- `%s bringup`：当前 `%s` 的 `.ko` 或 `modules.builtin.modinfo` 匹配；`-` 表示尚未移植（纯基线正常状态）。" % (kver, out_dir))
     L.append("")
     L.append("## 明细矩阵（按类别分组）")
     L.append("")
@@ -543,7 +569,7 @@ def main():
     for cat in CATEGORIES:
         L.append("### %s（%d）" % (cat, counts[cat]))
         L.append("")
-        L.append("| Compatible | Category | 6.6 src | 6.6 OOT | Prebuilt (6.6) | 7.3 bringup |")
+        L.append("| Compatible | Category | 6.6 src | 6.6 OOT | 6.6.163 金标准 | %s bringup |" % kver)
         L.append("|---|---|---|---|---|---|")
         for c in compat:
             if cat_map[c] != cat:
@@ -560,16 +586,131 @@ def main():
             L.append("- `%s` — %s" % (c, cat_map[c]))
         L.append("")
 
-    os.makedirs(os.path.dirname(OUT_DOC), exist_ok=True)
-    with open(OUT_DOC, "w") as f:
+    os.makedirs(os.path.dirname(out_doc), exist_ok=True)
+    with open(out_doc, "w") as f:
         f.write("\n".join(L) + "\n")
 
-    print("Wrote %s" % OUT_DOC, file=sys.stderr)
+    print("Wrote %s" % out_doc, file=sys.stderr)
     print("Summary: total=%d (raw=%d) " % (total_norm, raw_unique) +
           " ".join("%s=%d" % (k, counts[k]) for k in CATEGORIES))
-    print("missing_all=%d prebuilt_matched=%d cur73_matched=%d" %
+    print("missing_all=%d prebuilt_matched=%d cur_matched=%d" %
           (len(missing_all), len(pre_modules_matched), len(cur_modules_matched)))
+
+    write_golden_doc(kver, out_dir, cat_map, compat)
     return 0
+
+
+def ko_aliases(path):
+    """Return list of compatible strings declared by a .ko (modinfo alias=of:)."""
+    out = []
+    try:
+        data = open(path, "rb").read()
+    except OSError:
+        return out
+    for tok in data.split(b"\x00"):
+        if b"alias=of:" not in tok:
+            continue
+        # strip optional .modinfo key prefix (always alias=of:...)
+        val = tok.split(b"=", 1)[1]
+        m = re.match(rb"of:N[^T]*T[^C]*C(.+)$", val)
+        if not m:
+            continue
+        c = m.group(1)
+        if c.endswith(b"C*"):
+            c = c[:-2]
+        s = c.decode("utf-8", "ignore")
+        if s and s not in out:
+            out.append(s)
+    return out
+
+
+PHASE_ORDER = ["Phase 1A", "Phase 1B", "Phase 3A", "Phase 3B", "Phase 3C",
+               "Phase 4", "Unclassified", "Ignore / Other-SoC"]
+
+
+def module_phase(aliases, cat_map):
+    cats = []
+    for c in aliases:
+        cat = cat_map.get(c)
+        if cat and cat not in cats:
+            cats.append(cat)
+    for p in PHASE_ORDER:
+        if p in cats:
+            return p, cats
+    return ("无DT匹配" if not aliases else "Unclassified"), cats
+
+
+def write_golden_doc(kver, out_dir, cat_map, compat):
+    """Write ACK-73-GOLDEN-6.6.163.md: vendor_ramdisk 355 modules in load order."""
+    vrd = os.path.join(PREBUILT, "vendor_ramdisk")
+    load_path = os.path.join(vrd, "modules.load")
+    load_lines = []
+    for line in open(load_path, errors="ignore"):
+        line = line.strip()
+        if not line or line.startswith("#"):
+            continue
+        load_lines.append(line)
+
+    # Current-out module names (basename, .ko) for same-name coverage.
+    cur_names = set()
+    if os.path.isdir(out_dir):
+        for dp, _dns, fns in os.walk(out_dir):
+            for fn in fns:
+                if fn.endswith(".ko"):
+                    cur_names.add(fn)
+
+    rows = []
+    phase_counts = {}
+    covered = 0
+    covered_by_phase = {}
+    for idx, name in enumerate(load_lines, 1):
+        fn = name if name.endswith(".ko") else name + ".ko"
+        path = os.path.join(vrd, fn)
+        aliases = ko_aliases(path) if os.path.isfile(path) else []
+        phase, cats = module_phase(aliases, cat_map)
+        has = fn in cur_names
+        if has:
+            covered += 1
+            covered_by_phase[phase] = covered_by_phase.get(phase, 0) + 1
+        phase_counts[phase] = phase_counts.get(phase, 0) + 1
+        rows.append((idx, fn, "是" if has else "否", phase,
+                     ", ".join(aliases)))
+
+    L = []
+    L.append("# haotian 6.6.163 金标准一阶段模块清单 vs ACK %s" % kver)
+    L.append("")
+    L.append("> 由 `h17/gki-7.3/scripts/gen-dts-matrix.py --kernel %s` 自动生成。" % kver)
+    L.append("> 输入：`%s/{vendor_ramdisk,vendor_dlkm,system_dlkm}` 的 `.ko`（按 modinfo `of:` 别名匹配真机 DT），" % PREBUILT)
+    L.append("> 一阶段加载顺序来自 `%s/modules.load`。" % vrd)
+    L.append("> 当前目标构建目录：`%s`（同名 `.ko` 覆盖判定）。" % out_dir)
+    L.append("")
+    L.append("## 汇总")
+    L.append("")
+    L.append("- `modules.load` 一阶段模块总数：**%d**" % len(load_lines))
+    L.append("- 当前 `%s` 已有同名 `.ko`：**%d / %d**" %
+             (os.path.basename(out_dir), covered, len(load_lines)))
+    L.append("")
+    L.append("| 阶段（按模块 of: 别名归类） | 6.6.163 一阶段模块数 | 当前已有同名 .ko |")
+    L.append("|---|---:|---:|")
+    order = PHASE_ORDER + ["无DT匹配"]
+    for p in order:
+        if p in phase_counts:
+            L.append("| %s | %d | %d |" %
+                     (p, phase_counts[p], covered_by_phase.get(p, 0)))
+    L.append("")
+    L.append("## 按 modules.load 顺序的完整清单（%d）" % len(load_lines))
+    L.append("")
+    L.append("| # | 模块 | 当前构建已有同名 .ko | 阶段 | of: 别名 compatible |")
+    L.append("|---:|---|---|---|---|")
+    for idx, fn, has, phase, aliases in rows:
+        al = "<br>".join("`%s`" % a for a in aliases) if aliases else "-"
+        L.append("| %d | `%s` | %s | %s | %s |" % (idx, fn, has, phase, al))
+    L.append("")
+    os.makedirs(os.path.dirname(GOLDEN_DOC), exist_ok=True)
+    with open(GOLDEN_DOC, "w") as f:
+        f.write("\n".join(L) + "\n")
+    print("Wrote %s (golden %d modules, covered %d)" %
+          (GOLDEN_DOC, len(load_lines), covered), file=sys.stderr)
 
 
 if __name__ == "__main__":
