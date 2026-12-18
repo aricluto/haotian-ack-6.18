@@ -1,0 +1,109 @@
+#!/bin/bash
+# haotian (SM8750) ACK 6.18 Phase 3 unified out-of-tree module build script.
+#
+# Builds sm8750-modules subsystems (clone at /home/aric/h17/gki-7.3/sm8750-modules)
+# against the configured 6.18 bring-up kernel build tree, chains OOT
+# Module.symvers automatically, passes the vendored include/qcom-vendor
+# include directory, and stages all .ko + Module.symvers under
+# /home/aric/h17/gki-7.3/out-oot-618/ (kernel out dir stays untouched).
+#
+# Usage: build-oot-618.sh [module-key ...]
+#   module-key: sync_fence | hw_fence | msm_ext_display | mmrm | synx | securemsm
+#   default: build all in dependency order.
+set -euo pipefail
+
+ROOT=/home/aric/h17/gki-7.3
+KSRC=$ROOT/kernel-6.18
+KOUT=${KOUT:-$ROOT/out-gki-bringup-618}
+OOT=${OOT:-$ROOT/sm8750-modules/qcom/opensource}
+STAGE=${STAGE:-$ROOT/out-oot-618}
+CLANG_BIN=/home/aric/h17/neoteric/prebuilts/clang/host/linux-x86/clang-r596125/bin
+JOBS=${JOBS:-12}
+export PATH="$CLANG_BIN:$PATH"
+export CCACHE_DIR=${CCACHE_DIR:-$ROOT/ccache}
+mkdir -p "$STAGE"
+
+CC_ARG="clang"
+if command -v ccache >/dev/null 2>&1; then
+  CC_ARG="ccache clang"
+fi
+
+COMMON_ARGS=(
+  ARCH=arm64 LLVM=1 LLVM_IAS=1 CC="$CC_ARG"
+  O="$KOUT"
+  CONFIG_ARCH_SUN=y
+  KCFLAGS="-I$KSRC/include/qcom-vendor"
+)
+
+all_keys=(sync_fence hw_fence msm_ext_display mmrm synx securemsm)
+if [ "$#" -gt 0 ]; then
+  keys=("$@")
+else
+  keys=("${all_keys[@]}")
+fi
+
+declare -A MODDIR=(
+  [sync_fence]="$OOT/mm-drivers/sync_fence"
+  [hw_fence]="$OOT/mm-drivers/hw_fence"
+  [msm_ext_display]="$OOT/mm-drivers/msm_ext_display"
+  [mmrm]="$OOT/mmrm-driver"
+  [synx]="$OOT/synx-kernel"
+  [securemsm]="$OOT/securemsm-kernel"
+)
+
+extra_symvers() {
+  local files=()
+  while IFS= read -r f; do files+=("$f"); done < <(
+    find "$STAGE" -name Module.symvers -type f 2>/dev/null | sort)
+  if [ "${#files[@]}" -gt 0 ]; then
+    local IFS=' '
+    echo "KBUILD_EXTRA_SYMBOLS=${files[*]}"
+  fi
+}
+
+EXTRA_VARS_FOR() {
+  case "$1" in
+    sync_fence)
+      echo "SYNC_FENCE_ROOT=$OOT/mm-drivers/" ;;
+    hw_fence)
+      echo "MSM_HW_FENCE_ROOT=$OOT/mm-drivers/" ;;
+    msm_ext_display)
+      echo "MSM_EXT_DISPLAY_ROOT=$OOT/mm-drivers/" ;;
+    mmrm)
+      echo "MMRM_ROOT=$OOT/mmrm-driver" ;;
+    synx)
+      echo "SYNX_ROOT=$OOT/synx-kernel" ;;
+    securemsm)
+      echo "SSG_MODULE_ROOT=$OOT/securemsm-kernel" ;;
+    *)
+      echo "ERROR: unknown module key '$1'" >&2; exit 2 ;;
+  esac
+}
+
+for key in "${keys[@]}"; do
+  moddir=${MODDIR[$key]:-}
+  if [ -z "$moddir" ] || [ ! -d "$moddir" ]; then
+    echo "ERROR: module dir for '$key' not found: $moddir" >&2
+    exit 2
+  fi
+  # clean previous staging for this subsystem
+  rm -rf "$STAGE/$key"
+  mkdir -p "$STAGE/$key"
+  vars=$(EXTRA_VARS_FOR "$key")
+  sym=$(extra_symvers || true)
+  echo "=== building OOT module: $key ($moddir) ==="
+  args=("${COMMON_ARGS[@]}" M="$moddir" $vars)
+  [ -n "$sym" ] && args+=($sym)
+  make -C "$KSRC" "${args[@]}" -j"$JOBS" modules
+  # stage artifacts
+  while IFS= read -r ko; do
+    rel=${ko#"$moddir"/}
+    mkdir -p "$STAGE/$key/$(dirname "$rel")"
+    cp -f "$ko" "$STAGE/$key/$rel"
+    echo "  staged: $STAGE/$key/$rel"
+  done < <(find "$moddir" -name '*.ko' -type f | sort)
+  if [ -f "$moddir/Module.symvers" ]; then
+    cp -f "$moddir/Module.symvers" "$STAGE/$key/Module.symvers"
+  fi
+done
+echo "=== OOT build complete: $(find "$STAGE" -name '*.ko' | wc -l) .ko staged in $STAGE ==="

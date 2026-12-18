@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """Offline ELF / modinfo gate for haotian ACK 6.18 bring-up modules.
 
-Scans every .ko under the bring-up output directory and enforces:
+Scans every .ko under the bring-up output directory (and, with
+--include-oot / --extra-dir, the Phase 3 out-of-tree staging directory)
+and enforces:
   * 0 unresolved symbols (against Module.symvers)
   * 0 CRC mismatches (__versions imports and __kcrctab exports)
   * 0 duplicate exported symbols (across modules and vmlinux)
@@ -15,7 +17,8 @@ gki/aarch64/symbols/qcom allowlist (informational KMI report).
 
 Usage:
   audit-modules-618.py [--out DIR] [--symvers FILE] [--qcom-symbols FILE]
-                       [--golden FILE] [--verbose]
+                       [--golden FILE] [--extra-dir DIR] [--include-oot]
+                       [--verbose]
 """
 import argparse
 import glob
@@ -31,6 +34,7 @@ except ImportError:
 
 ROOT = "/home/aric/h17/gki-7.3"
 DEFAULT_OUT = os.path.join(ROOT, "out-gki-bringup-618")
+DEFAULT_EXTRA_OOT = os.path.join(ROOT, "out-oot-618")
 DEFAULT_SYMVERS = os.path.join(DEFAULT_OUT, "Module.symvers")
 DEFAULT_QCOM_SYMS = os.path.join(ROOT, "kernel-6.18/gki/aarch64/symbols/qcom")
 DEFAULT_GOLDEN = ("/home/aric/haotian-notes/mainline/docs/"
@@ -82,6 +86,23 @@ def parse_symvers(path):
                 "namespace": ns,
             }
     return symvers, duplicate_lines
+
+
+def merge_symvers(paths):
+    """Merge one or more Module.symvers files; detect duplicate symbols."""
+    merged = {}
+    dups = []
+    for path in paths:
+        entries, _local_dups = parse_symvers(path)
+        for name, entry in entries.items():
+            if name in merged:
+                dups.append((name, path))
+                if merged[name] == entry:
+                    continue
+            merged[name] = entry
+        for name, lineno in _local_dups:
+            dups.append((name, "%s:%d" % (path, lineno)))
+    return merged, dups
 
 
 def parse_modinfo(elf):
@@ -308,6 +329,11 @@ def main():
                     help="GKI qcom symbol allowlist")
     ap.add_argument("--golden", default=DEFAULT_GOLDEN,
                     help="6.6.163 golden module markdown")
+    ap.add_argument("--extra-dir", action="append", default=[],
+                    help="additional directory to scan for .ko/Module.symvers "
+                         "(repeatable)")
+    ap.add_argument("--include-oot", action="store_true",
+                    help="also audit Phase 3 OOT staging dir out-oot-618")
     ap.add_argument("--verbose", action="store_true")
     args = ap.parse_args()
 
@@ -318,14 +344,38 @@ def main():
     if not os.path.isfile(symvers_path):
         sys.exit("Module.symvers not found: %s" % symvers_path)
 
-    symvers, dup_symvers = parse_symvers(symvers_path)
-    kos = sorted(glob.glob(os.path.join(out, "**", "*.ko"), recursive=True))
+    extra_dirs = [os.path.abspath(d) for d in args.extra_dir]
+    if args.include_oot:
+        extra_dirs.append(os.path.abspath(DEFAULT_EXTRA_OOT))
+    for d in extra_dirs:
+        if not os.path.isdir(d):
+            sys.exit("extra directory not found: %s" % d)
+
+    symvers_files = [symvers_path]
+    for d in extra_dirs:
+        symvers_files.extend(sorted(glob.glob(
+            os.path.join(d, "**", "Module.symvers"), recursive=True)))
+    # De-duplicate symvers paths while keeping order.
+    seen_sv = set()
+    symvers_files = [p for p in symvers_files
+                     if not (p in seen_sv or seen_sv.add(p))]
+    symvers, dup_symvers = merge_symvers(symvers_files)
+    base_kos = sorted(glob.glob(os.path.join(out, "**", "*.ko"),
+                               recursive=True))
+    extra_kos = []
+    for d in extra_dirs:
+        extra_kos.extend(glob.glob(os.path.join(d, "**", "*.ko"),
+                                   recursive=True))
+    kos = sorted(set(base_kos + extra_kos))
     if not kos:
         sys.exit("no .ko files found under %s" % out)
 
     print("=== haotian ACK 6.18 offline module audit ===")
     print("out      : %s" % out)
-    print("symvers  : %s (%d symbols)" % (symvers_path, len(symvers)))
+    if extra_dirs:
+        print("extra    : %s" % ", ".join(extra_dirs))
+    print("symvers  : %s (+%d extra files, %d symbols)" %
+          (symvers_path, len(symvers_files) - 1, len(symvers)))
     print("modules  : %d" % len(kos))
 
     modules = {}
@@ -335,11 +385,16 @@ def main():
     all_ns = []
     exports = {}
     dup_exports = []
+    dup_module_names = []
 
     for path in kos:
         res = audit_module(path, symvers, args.verbose)
-        key = res["file"]
+        key = path
         modules[key] = res
+        for prev in modules.values():
+            if prev is not res and prev["file"] == res["file"]:
+                dup_module_names.append((res["file"], prev["path"],
+                                         res["path"]))
         for item in res["unresolved"]:
             all_unresolved.append(item)
         all_crc.extend(res["crc_errors"])
@@ -368,7 +423,7 @@ def main():
                 line = line.strip()
                 if line.endswith(".o"):
                     order.add(line[:-2] + ".ko")
-        actual = set(os.path.relpath(p, out) for p in kos)
+        actual = set(os.path.relpath(p, out) for p in base_kos)
         stale = sorted(actual - order)
 
     # ---- hard gates ----
@@ -394,6 +449,8 @@ def main():
         print("    DUP %s (%s / %s)" % (sym, a, b))
     if dup_exports:
         ok = False
+    if dup_module_names:
+        print("    WARN duplicate .ko basenames: %s" % dup_module_names[:10])
 
     print("[%s] license / namespace errors: %d" %
           ("PASS" if not (all_license or all_ns) else "FAIL",
@@ -449,7 +506,7 @@ def main():
     golden_rows = parse_golden(args.golden) if os.path.isfile(args.golden) \
         else []
     if golden_rows:
-        current_names = set(modules.keys())
+        current_names = set(m["file"] for m in modules.values())
         total = len(golden_rows)
         covered = [r for r in golden_rows if r["module"] in current_names]
         stage_total = Counter(r["stage"] for r in golden_rows)
