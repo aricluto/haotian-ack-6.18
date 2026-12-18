@@ -167,6 +167,13 @@ config USB_MSM_SSPHY_QMP
 	help
 	  Enable this to support the Qualcomm QMP SS/DP combo USB PHY.
 
+config USB_MSM_EUSB2_PHY
+	tristate "MSM EUSB2 PHY Driver"
+	depends on ARCH_QCOM || COMPILE_TEST
+	select USB_PHY
+	help
+	  Enable this to support the USB EUSB2 PHY on MSM chips.
+
 config USB_M31_MSM_EUSB2_PHY
 	tristate "M31 MSM EUSB2 PHY Driver"
 	depends on ARCH_QCOM || COMPILE_TEST

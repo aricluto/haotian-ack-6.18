@@ -351,6 +351,72 @@ config QCOM_PBS
 	  This module provides the APIs to the client drivers that wants to send the
 	  PBS trigger event to the PBS RAM.
 
+
+config QCOM_CRM_V2
+	tristate "Qualcomm Technologies, Inc. (QTI) CRM-V2 driver"
+	depends on QCOM_RPMH && (ARCH_QCOM || COMPILE_TEST)
+	help
+	  Support for communication with the hardened-CRM blocks in
+	  Qualcomm Technologies, Inc. (QTI) SoCs.
+
+config QCOM_CPUCP
+	tristate "Qualcomm Technologies, Inc. CPUCP driver"
+	depends on MAILBOX
+	help
+	  Qualcomm Technologies, Inc. CPUCP driver for MSM devices. This driver
+	  acts as a mailbox controller to do doorbell between APSS and CPUCP
+	  subsystem.
+
+config QCOM_CPUCP_FAST
+	tristate "Qualcomm Technologies, Inc. CPUCP FAST driver"
+	depends on QCOM_CPUCP
+	help
+	  Qualcomm Technologies, Inc. CPUCP Firmware Assisted System Tuning
+	  driver for MSM devices.
+
+config GIC_INTERRUPT_ROUTING
+	tristate "GIC Interrupt Routing driver"
+	depends on ARM_GIC_V3
+	help
+	  GIC interrupt routing driver.
+
+config QCOM_LLCC_PERFMON
+	tristate "Qualcomm Technologies, Inc. LLCC Perfmon driver"
+	depends on QCOM_LLCC
+	help
+	  LLCC performance monitor driver.
+
+config QCOM_LLCC_HEURISTICS
+	tristate "Qualcomm Technologies, Inc. LLCC HEURISTICS Driver"
+	depends on QCOM_LLCC
+	help
+	  LLCC heuristics SCID driver.
+
+config QCOM_PCIE_PDC
+	tristate "Qualcomm Technologies, Inc. (QTI) PCIe PDC driver"
+	depends on (QCOM_CRM || QCOM_CRM_V2) && (ARCH_QCOM || COMPILE_TEST)
+	help
+	  Support for enabling PCIe PDC interrupts on QTI SoCs.
+
+config MSM_BOOT_STATS
+	tristate "Use MSM boot stats reporting"
+	help
+	  Report MSM boot stats.
+
+config QCOM_IPCLITE
+	tristate "Qualcomm IPCLite driver"
+	depends on HWSPINLOCK
+	help
+	  Qualcomm IPCLite inter-processor communication driver.
+
+config QCOM_SECURE_BUFFER
+	tristate "Qualcomm Secure Buffer"
+	help
+	  Qualcomm secure buffer support.
+
+source "drivers/soc/qcom/mem_buf/Kconfig"
+source "drivers/soc/qcom/memshare/Kconfig"
+source "drivers/soc/qcom/dcvs/Kconfig"
 endmenu
 
 config QCOM_UBWC_CONFIG

@@ -23,6 +23,9 @@
 #include "remoteproc_internal.h"
 #include "qcom_common.h"
 
+#define CREATE_TRACE_POINTS
+#include <trace/events/rproc_qcom.h>
+
 #define to_glink_subdev(d) container_of(d, struct qcom_rproc_glink, subdev)
 #define to_smd_subdev(d) container_of(d, struct qcom_rproc_subdev, subdev)
 #define to_ssr_subdev(d) container_of(d, struct qcom_rproc_ssr, subdev)
@@ -605,6 +608,8 @@ void qcom_remove_pdm_subdev(struct rproc *rproc, struct qcom_rproc_pdm *pdm)
 	rproc_remove_subdev(rproc, &pdm->subdev);
 }
 EXPORT_SYMBOL_GPL(qcom_remove_pdm_subdev);
+
+EXPORT_TRACEPOINT_SYMBOL(rproc_qcom_event);
 
 MODULE_DESCRIPTION("Qualcomm Remoteproc helper driver");
 MODULE_LICENSE("GPL v2");

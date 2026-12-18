@@ -34,6 +34,7 @@
 #include "../pinmux.h"
 
 #include "pinctrl-msm.h"
+#include <soc/qcom/qcom-pinctrl.h>
 
 #define MAX_NR_GPIO 300
 #define MAX_NR_TILES 4
@@ -81,6 +82,8 @@ struct msm_pinctrl {
 	void __iomem *regs[MAX_NR_TILES];
 	u32 phys_base[MAX_NR_TILES];
 };
+
+static struct msm_pinctrl *msm_pinctrl_data;
 
 #define MSM_ACCESSOR(name) \
 static u32 msm_readl_##name(struct msm_pinctrl *pctrl, \
@@ -1535,6 +1538,80 @@ const struct dev_pm_ops noirq_msm_pinctrl_dev_pm_ops = {
 };
 EXPORT_SYMBOL(noirq_msm_pinctrl_dev_pm_ops);
 
+
+#define QUP_MASK       GENMASK(5, 0)
+#define SPARE_MASK     GENMASK(15, 8)
+
+int msm_qup_write(u32 mode, u32 val)
+{
+	int i;
+	struct pinctrl_qup *regs = msm_pinctrl_data->soc->qup_regs;
+	int num_regs = msm_pinctrl_data->soc->nqup_regs;
+	unsigned long flags;
+
+	raw_spin_lock_irqsave(&msm_pinctrl_data->lock, flags);
+	for (i = 0; i < num_regs; i++) {
+		if (regs[i].mode == mode) {
+			writel_relaxed(val & QUP_MASK,
+				       msm_pinctrl_data->regs[0] + regs[i].offset);
+			raw_spin_unlock_irqrestore(&msm_pinctrl_data->lock, flags);
+			return 0;
+		}
+	}
+	raw_spin_unlock_irqrestore(&msm_pinctrl_data->lock, flags);
+	return -ENOENT;
+}
+EXPORT_SYMBOL(msm_qup_write);
+
+int msm_qup_read(unsigned int mode)
+{
+	int i, val;
+	struct pinctrl_qup *regs = msm_pinctrl_data->soc->qup_regs;
+	int num_regs = msm_pinctrl_data->soc->nqup_regs;
+
+	for (i = 0; i < num_regs; i++) {
+		if (regs[i].mode == mode) {
+			val = readl_relaxed(msm_pinctrl_data->regs[0] + regs[i].offset);
+			return val & QUP_MASK;
+		}
+	}
+	return -ENOENT;
+}
+EXPORT_SYMBOL(msm_qup_read);
+
+int msm_spare_write(int spare_reg, u32 val)
+{
+	u32 offset;
+	const struct msm_spare_tlmm *regs = msm_pinctrl_data->soc->spare_regs;
+	int num_regs = msm_pinctrl_data->soc->nspare_regs;
+
+	if (!regs || spare_reg >= num_regs)
+		return -ENOENT;
+	offset = regs[spare_reg].offset;
+	if (offset != 0) {
+		writel_relaxed(val & SPARE_MASK,
+			       msm_pinctrl_data->regs[0] + offset);
+		return 0;
+	}
+	return -ENOENT;
+}
+EXPORT_SYMBOL_GPL(msm_spare_write);
+
+int msm_spare_read(int spare_reg)
+{
+	u32 offset;
+	const struct msm_spare_tlmm *regs = msm_pinctrl_data->soc->spare_regs;
+	int num_regs = msm_pinctrl_data->soc->nspare_regs;
+
+	if (!regs || spare_reg >= num_regs)
+		return -ENOENT;
+	offset = regs[spare_reg].offset;
+	if (offset != 0)
+		return readl_relaxed(msm_pinctrl_data->regs[0] + offset) & SPARE_MASK;
+	return -ENOENT;
+}
+EXPORT_SYMBOL_GPL(msm_spare_read);
+
 int msm_pinctrl_probe(struct platform_device *pdev,
 		      const struct msm_pinctrl_soc_data *soc_data)
 {
@@ -1547,6 +1624,7 @@ int msm_pinctrl_probe(struct platform_device *pdev,
 	pctrl = devm_kzalloc(&pdev->dev, sizeof(*pctrl), GFP_KERNEL);
 	if (!pctrl)
 		return -ENOMEM;
+	msm_pinctrl_data = pctrl;
 
 	pctrl->dev = &pdev->dev;
 	pctrl->soc = soc_data;

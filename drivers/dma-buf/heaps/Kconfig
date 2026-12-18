@@ -22,3 +22,88 @@ config DMABUF_HEAPS_CMA_LEGACY
 	  from the CMA area's devicetree node, or "reserved" if the area is not
 	  defined in the devicetree. This uses the same underlying allocator as
 	  CONFIG_DMABUF_HEAPS_CMA.
+
+config DMABUF_HEAPS_DEFERRED_FREE
+	tristate "DMA-BUF heaps deferred-free library"
+	help
+	  Choose this option to enable the DMA-BUF heaps deferred-free library.
+
+config DMABUF_HEAPS_PAGE_POOL
+	tristate "DMA-BUF heaps page-pool library"
+	help
+	  Choose this option to enable the DMA-BUF heaps page-pool library.
+
+config QCOM_DMABUF_HEAPS
+	tristate "QCOM DMA-BUF Heaps"
+	depends on DMABUF_HEAPS
+	help
+	  Choose this option to build the qcom dma-buf heap module.
+
+config QCOM_DMABUF_HEAPS_SYSTEM
+	bool "QCOM DMA-BUF System Heap"
+	depends on QCOM_DMABUF_HEAPS
+	default y
+	help
+	  Choose this option to build the QCOM DMA-BUF system heap.
+
+config QCOM_DMABUF_HEAPS_PAGE_POOL_REFILL
+	bool "QCOM DMA-BUF Page Pool Refill"
+	depends on QCOM_DMABUF_HEAPS_SYSTEM
+	default y
+	help
+	  Choose this option to enable the page pool auto refill feature.
+
+config QCOM_DMABUF_HEAPS_SYSTEM_SECURE
+	bool "QCOM DMA-BUF System Secure Heap"
+	depends on QCOM_DMABUF_HEAPS && QCOM_SECURE_BUFFER
+	depends on QCOM_DMABUF_HEAPS_SYSTEM
+	default y
+	help
+	  Choose this option to build the QCOM DMA-BUF system secure heap.
+
+config QCOM_DMABUF_HEAPS_SYSTEM_UNCACHED
+	bool "QCOM DMA-BUF Uncached System Heap"
+	depends on QCOM_DMABUF_HEAPS && QCOM_DMABUF_HEAPS_SYSTEM
+	help
+	  Choose this option to create an uncached QCOM DMA-BUF system heap.
+
+config QCOM_DMABUF_HEAPS_CMA
+	bool "QCOM DMA-BUF CMA Heap"
+	depends on QCOM_DMABUF_HEAPS && DMA_CMA
+	default y
+	help
+	  Choose this option to build the QCOM DMA-BUF CMA heap.
+
+config QCOM_DMABUF_HEAPS_CARVEOUT
+	bool "QCOM dma-buf Carveout Heap"
+	depends on QCOM_DMABUF_HEAPS
+	depends on ARCH_SPARSEMEM_ENABLE
+	default y
+	help
+	  Choose this option to build the QCOM DMA-BUF Carveout heap.
+
+config QCOM_DMABUF_HEAPS_UBWCP
+	bool "QCOM dma-buf UBWC-P Heap"
+	depends on QCOM_DMABUF_HEAPS_SYSTEM
+	help
+	  Choose this option to build the QCOM DMA-BUF UBWC-P heap.
+
+config QCOM_DMABUF_HEAPS_UBWCP_MOVABLE
+	bool "QCOM dma-buf UBWC-P Movable Heap"
+	depends on QCOM_DMABUF_HEAPS_UBWCP
+	depends on QCOM_DMABUF_HEAPS_SYSTEM_MOVABLE
+	help
+	   Choose this option to build the QCOM DMA-BUF UBWC-P movable heap.
+
+config QCOM_DMABUF_HEAPS_TVM_CARVEOUT
+	bool "QCOM DMA-BUF TVM Carveout Heap"
+	depends on QCOM_DMABUF_HEAPS
+	help
+	  Choose this option to build the QCOM Trusted VM carveout heap.
+
+config QCOM_DMABUF_HEAPS_SYSTEM_MOVABLE
+	bool "QCOM dma-buf system-movable heap"
+	depends on QCOM_DMABUF_HEAPS_SYSTEM
+	help
+	  Choose this option to build QCOM DMA-BUF SYSTEM-MOVABLE heap.
+

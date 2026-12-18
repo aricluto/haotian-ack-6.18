@@ -24,3 +24,4 @@ obj-$(CONFIG_USB_ULPI_VIEWPORT)		+= phy-ulpi-viewport.o
 obj-$(CONFIG_KEYSTONE_USB_PHY)		+= phy-keystone.o
 obj-$(CONFIG_USB_MSM_SSPHY_QMP)	+= phy-msm-ssusb-qmp.o
 obj-$(CONFIG_USB_M31_MSM_EUSB2_PHY)	+= phy-msm-m31-eusb2.o
+obj-$(CONFIG_USB_MSM_EUSB2_PHY)		+= phy-msm-snps-eusb2.o
