@@ -8,7 +8,7 @@
 # /home/aric/h17/gki-7.3/out-oot-618/ (kernel out dir stays untouched).
 #
 # Usage: build-oot-618.sh [module-key ...]
-#   module-key: sync_fence | hw_fence | msm_ext_display | mmrm | synx | securemsm
+#   module-key: sync_fence | hw_fence | msm_ext_display | mmrm | synx | securemsm | touch | display | graphics
 #   default: build all in dependency order.
 set -euo pipefail
 
@@ -35,7 +35,7 @@ COMMON_ARGS=(
   KCFLAGS="-I$KSRC/include/qcom-vendor"
 )
 
-all_keys=(sync_fence hw_fence msm_ext_display mmrm synx securemsm)
+all_keys=(sync_fence hw_fence msm_ext_display mmrm synx securemsm touch display graphics)
 if [ "$#" -gt 0 ]; then
   keys=("$@")
 else
@@ -49,6 +49,9 @@ declare -A MODDIR=(
   [mmrm]="$OOT/mmrm-driver"
   [synx]="$OOT/synx-kernel"
   [securemsm]="$OOT/securemsm-kernel"
+  [touch]="$OOT/touch-drivers"
+  [display]="$OOT/display-drivers"
+  [graphics]="$OOT/graphics-kernel"
 )
 
 extra_symvers() {
@@ -75,6 +78,12 @@ EXTRA_VARS_FOR() {
       echo "SYNX_ROOT=$OOT/synx-kernel" ;;
     securemsm)
       echo "SSG_MODULE_ROOT=$OOT/securemsm-kernel" ;;
+    touch)
+      echo "CONFIG_XIAOMI_TOUCH_EXTERNAL=y CONFIG_XIAOMI_TOUCH_SYNA_TCM2=m" ;;
+    display)
+      echo "DISPLAY_ROOT=$OOT/display-drivers CONFIG_DRM_MSM=m MODNAME=msm_drm" ;;
+    graphics)
+      echo "KGSL_PATH=$OOT/graphics-kernel KERNEL_SRC=$KSRC" ;;
     *)
       echo "ERROR: unknown module key '$1'" >&2; exit 2 ;;
   esac
@@ -93,7 +102,7 @@ for key in "${keys[@]}"; do
   sym=$(extra_symvers || true)
   echo "=== building OOT module: $key ($moddir) ==="
   args=("${COMMON_ARGS[@]}" M="$moddir" $vars)
-  [ -n "$sym" ] && args+=($sym)
+  [ -n "$sym" ] && args+=("$sym")
   make -C "$KSRC" "${args[@]}" -j"$JOBS" modules
   # stage artifacts
   while IFS= read -r ko; do
