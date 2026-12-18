@@ -5,6 +5,7 @@
  */
 
 #include <dt-bindings/power/qcom-rpmpd.h>
+#include <linux/vmalloc.h>
 #include <linux/clk.h>
 #include <linux/component.h>
 #include <linux/delay.h>
@@ -2814,7 +2815,7 @@ no_gx_power:
 
 	clear_bit(GMU_PRIV_GPU_STARTED, &gmu->flags);
 
-	del_timer_sync(&device->idle_timer);
+	timer_delete_sync(&device->idle_timer);
 
 	kgsl_pwrscale_sleep(device);
 
@@ -3188,10 +3189,11 @@ static int gen8_gmu_probe_dev(struct platform_device *pdev)
 	return component_add(&pdev->dev, &gen8_gmu_component_ops);
 }
 
-static int gen8_gmu_remove_dev(struct platform_device *pdev)
+static void gen8_gmu_remove_dev(struct platform_device *pdev)
 {
+
 	component_del(&pdev->dev, &gen8_gmu_component_ops);
-	return 0;
+	return;
 }
 
 static const struct of_device_id gen8_gmu_match_table[] = {

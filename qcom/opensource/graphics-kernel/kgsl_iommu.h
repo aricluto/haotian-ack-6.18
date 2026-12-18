@@ -6,7 +6,7 @@
 #ifndef __KGSL_IOMMU_H
 #define __KGSL_IOMMU_H
 
-#include <linux/adreno-smmu-priv.h>
+#include <soc/qcom/adreno-smmu-priv.h>
 #include <linux/io-pgtable.h>
 #include <linux/qcom-iommu-util.h>
 /*

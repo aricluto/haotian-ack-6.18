@@ -19,6 +19,7 @@
 #else
 #include <linux/qcom_scm.h>
 #endif
+#include <linux/qcom_scm.h>
 #include <linux/regulator/consumer.h>
 #include <linux/slab.h>
 #include <linux/soc/qcom/mdt_loader.h>

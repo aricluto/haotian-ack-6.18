@@ -92,6 +92,8 @@ struct kgsl_sync_fence_cb *kgsl_sync_fence_async_wait(int fd, bool (*func)(void 
 
 void kgsl_get_fence_info(struct kgsl_drawobj_sync_event *event);
 
+void kgsl_get_fence_timeline_value(struct dma_fence *fence, char *str, int size);
+
 void kgsl_sync_fence_async_cancel(struct kgsl_sync_fence_cb *kcb);
 
 long kgsl_ioctl_syncsource_create(struct kgsl_device_private *dev_priv,

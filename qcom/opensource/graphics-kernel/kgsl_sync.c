@@ -14,6 +14,9 @@
 #include "kgsl_sync.h"
 
 static const struct dma_fence_ops kgsl_sync_fence_ops;
+static const struct dma_fence_ops kgsl_syncsource_fence_ops;
+static void kgsl_syncsource_fence_value_str(struct dma_fence *fence,
+						char *str, int size);
 /* Only allow a single log in a second */
 static DEFINE_RATELIMIT_STATE(_rs, HZ, 1);
 
@@ -692,9 +695,6 @@ static const struct dma_fence_ops kgsl_sync_fence_ops = {
 	.signaled = kgsl_sync_fence_has_signaled,
 	.wait = dma_fence_default_wait,
 	.release = kgsl_sync_fence_release,
-
-	.fence_value_str = kgsl_sync_fence_value_str,
-	.timeline_value_str = kgsl_sync_timeline_value_str,
 };
 
 static void kgsl_sync_fence_callback(struct dma_fence *fence,
@@ -750,11 +750,19 @@ void kgsl_get_fence_name(struct dma_fence *f, char *name, u32 max_size)
 	int len = scnprintf(name, max_size, "%s %s", f->ops->get_driver_name(f),
 			f->ops->get_timeline_name(f));
 
-	if (f->ops->fence_value_str) {
+	if (f->ops == &kgsl_sync_fence_ops) {
 		len += scnprintf(name + len, max_size - len, ": ");
-		f->ops->fence_value_str(f, name + len, max_size - len);
+		kgsl_sync_fence_value_str(f, name + len, max_size - len);
+	} else if (f->ops == &kgsl_syncsource_fence_ops) {
+		len += scnprintf(name + len, max_size - len, ": ");
+		kgsl_syncsource_fence_value_str(f, name + len, max_size - len);
 	}
+}
 
+void kgsl_get_fence_timeline_value(struct dma_fence *fence, char *str, int size)
+{
+	if (fence->ops == &kgsl_sync_fence_ops)
+		kgsl_sync_timeline_value_str(fence, str, size);
 }
 void kgsl_get_fence_info(struct kgsl_drawobj_sync_event *event)
 {
@@ -863,8 +871,6 @@ struct kgsl_syncsource_fence {
 	struct kgsl_syncsource *parent;
 	struct list_head child_list;
 };
-
-static const struct dma_fence_ops kgsl_syncsource_fence_ops;
 
 long kgsl_ioctl_syncsource_create(struct kgsl_device_private *dev_priv,
 					unsigned int cmd, void *data)
@@ -1201,6 +1207,5 @@ static const struct dma_fence_ops kgsl_syncsource_fence_ops = {
 	.wait = dma_fence_default_wait,
 	.release = kgsl_syncsource_fence_release,
 
-	.fence_value_str = kgsl_syncsource_fence_value_str,
 };
 

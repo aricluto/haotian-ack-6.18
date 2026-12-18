@@ -22,6 +22,7 @@
 #else
 #include <linux/qcom_scm.h>
 #endif
+#include <linux/qcom_scm.h>
 #include <linux/random.h>
 #include <linux/regulator/consumer.h>
 #include <soc/qcom/secure_buffer.h>
@@ -2547,10 +2548,13 @@ static int kgsl_iommu_setup_context(struct kgsl_mmu *mmu,
 	dev_set_drvdata(&pdev->dev, &context->adreno_smmu);
 
 	/* Create a new context */
-	context->domain = iommu_domain_alloc(&platform_bus_type);
-	if (!context->domain) {
+	context->domain = iommu_paging_domain_alloc(&context->pdev->dev);
+	if (IS_ERR_OR_NULL(context->domain)) {
+		int err = PTR_ERR_OR_ZERO(context->domain);
+
+		context->domain = NULL;
 		/*FIXME: Put back the pdev here? */
-		return -ENODEV;
+		return err ? err : -ENODEV;
 	}
 
 	qcom_iommu_set_fault_model(context->domain, QCOM_IOMMU_FAULT_MODEL_NON_FATAL);
@@ -2691,10 +2695,13 @@ static int iommu_probe_secure_context(struct kgsl_device *device,
 	context->pdev = pdev;
 	ratelimit_default_init(&context->ratelimit);
 
-	context->domain = iommu_domain_alloc(&platform_bus_type);
-	if (!context->domain) {
+	context->domain = iommu_paging_domain_alloc(&context->pdev->dev);
+	if (IS_ERR_OR_NULL(context->domain)) {
+		int err = PTR_ERR_OR_ZERO(context->domain);
+
+		context->domain = NULL;
 		/* FIXME: put away the device */
-		return -ENODEV;
+		return err ? err : -ENODEV;
 	}
 
 	ret = qcom_iommu_set_secure_vmid(context->domain, secure_vmid);

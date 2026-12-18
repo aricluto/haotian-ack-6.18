@@ -711,8 +711,7 @@ static void set_fence_signal_bit(struct adreno_device *adreno_dev,
 	char name[KGSL_FENCE_NAME_LEN];
 	char value[32] = "unknown";
 
-	if (fence->ops->timeline_value_str)
-		fence->ops->timeline_value_str(fence, value, sizeof(value));
+	kgsl_get_fence_timeline_value(fence, value, sizeof(value));
 
 	if (test_bit(DMA_FENCE_FLAG_SIGNALED_BIT, &fence->flags)) {
 		dev_err(GMU_PDEV_DEV(KGSL_DEVICE(adreno_dev)),
@@ -1101,7 +1100,7 @@ static void process_hw_fence_ack(struct adreno_device *adreno_dev, u32 received_
 
 	spin_unlock(&hfi->hw_fence.lock);
 
-	del_timer_sync(&hfi->hw_fence_timer);
+	timer_delete_sync(&hfi->hw_fence_timer);
 
 	/*
 	 * We need to handle the deferred context in another thread so that we can unblock the f2h
@@ -2161,7 +2160,7 @@ int gen8_hwsched_boot_gpu(struct adreno_device *adreno_dev)
 		return gen8_hwsched_coldboot_gpu(adreno_dev);
 }
 
-int gen8_hwsched_warmboot_init_gmu(struct adreno_device *adreno_dev)
+static int gen8_hwsched_warmboot_init_gmu(struct adreno_device *adreno_dev)
 {
 	struct gen8_gmu_device *gmu = to_gen8_gmu(adreno_dev);
 	struct pending_cmd ack = {0};
@@ -3555,7 +3554,7 @@ int gen8_hwsched_send_recurring_cmdobj(struct adreno_device *adreno_dev,
 
 	if (test_bit(CMDOBJ_RECURRING_STOP, &cmdobj->priv)) {
 		adreno_hwsched_retire_cmdobj(hwsched, hwsched->recurring_cmdobj);
-		del_timer_sync(&hwsched->lsr_timer);
+		timer_delete_sync(&hwsched->lsr_timer);
 		hwsched->recurring_cmdobj = NULL;
 		if (active)
 			adreno_active_count_put(adreno_dev);

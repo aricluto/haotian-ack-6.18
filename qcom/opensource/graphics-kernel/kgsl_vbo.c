@@ -5,6 +5,7 @@
  */
 
 #include <linux/file.h>
+#include <linux/vmalloc.h>
 #include <linux/interval_tree.h>
 #include <linux/seq_file.h>
 #include <linux/sync_file.h>

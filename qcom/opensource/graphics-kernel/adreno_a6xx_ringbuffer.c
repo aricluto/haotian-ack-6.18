@@ -5,6 +5,7 @@
  */
 
 #include "adreno.h"
+#include <linux/vmalloc.h>
 #include "adreno_a6xx.h"
 #include "adreno_pm4types.h"
 #include "adreno_ringbuffer.h"
