@@ -533,31 +533,32 @@ static int qcom_icc_bcm_voter_probe(struct platform_device *pdev)
 
 		crm->dev = crm_get_device(crm_name);
 		if (IS_ERR(crm->dev)) {
-			dev_warn(&pdev->dev, "crm_name=%s unavailable, using RPMH-only voter\n",
-				 crm_name);
-			crm = NULL;
+			if (PTR_ERR(crm->dev) == -ENODEV) {
+				dev_dbg(&pdev->dev, "crm_name=%s unavailable, deferring\n",
+					crm_name);
+				return -EPROBE_DEFER;
+			}
+			return PTR_ERR(crm->dev);
 		}
 
-		if (crm) {
-			if (of_property_read_bool(np, "qcom,crm-sw-client"))
-				crm->client_type = CRM_SW_DRV;
-			else
-				crm->client_type = CRM_HW_DRV;
+		if (of_property_read_bool(np, "qcom,crm-sw-client"))
+			crm->client_type = CRM_SW_DRV;
+		else
+			crm->client_type = CRM_HW_DRV;
 
-			ret = of_property_read_u32(np, "qcom,crm-client-idx", &crm->client_idx);
-			if (ret) {
-				dev_err(&pdev->dev, "Error getting crm-client-idx, ret=%d\n", ret);
-				return ret;
-			}
-
-			ret = of_property_read_u32(np, "qcom,crm-pwr-states", &crm->pwr_states);
-			if (ret) {
-				dev_err(&pdev->dev, "Error getting crm-pwr-states, ret=%d\n", ret);
-				return ret;
-			}
-
-			voter->crm = crm;
+		ret = of_property_read_u32(np, "qcom,crm-client-idx", &crm->client_idx);
+		if (ret) {
+			dev_err(&pdev->dev, "Error getting crm-client-idx, ret=%d\n", ret);
+			return ret;
 		}
+
+		ret = of_property_read_u32(np, "qcom,crm-pwr-states", &crm->pwr_states);
+		if (ret) {
+			dev_err(&pdev->dev, "Error getting crm-pwr-states, ret=%d\n", ret);
+			return ret;
+		}
+
+		voter->crm = crm;
 	}
 
 
