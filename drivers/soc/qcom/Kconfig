@@ -417,6 +417,18 @@ config QCOM_SECURE_BUFFER
 source "drivers/soc/qcom/mem_buf/Kconfig"
 source "drivers/soc/qcom/memshare/Kconfig"
 source "drivers/soc/qcom/dcvs/Kconfig"
+config QTI_ALTMODE_GLINK
+	tristate "Type-C alternate mode over GLINK"
+	depends on QTI_PMIC_GLINK
+	help
+	  Qualcomm Technologies, Inc. Type-C alternate mode driver.
+
+config QTI_CHARGER_ULOG_GLINK
+	tristate "Enable support for QTI charger ulog glink driver"
+	depends on QTI_PMIC_GLINK && DEBUG_FS
+	help
+	  Qualcomm Technologies, Inc. charger ulog glink driver.
+
 endmenu
 
 config QCOM_UBWC_CONFIG

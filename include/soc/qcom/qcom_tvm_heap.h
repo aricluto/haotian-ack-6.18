@@ -10,7 +10,7 @@
 
 struct platform_heap;
 
-#ifdef CONFIG_QCOM_DMABUF_HEAPS_TVM_CARVEOUT
+#if IS_ENABLED(CONFIG_QCOM_DMABUF_HEAPS_TVM_CARVEOUT)
 int qcom_tvm_carveout_heap_create(struct platform_heap *heap_data);
 int qcom_tvm_heap_add_pool_fd(struct mem_buf_allocation_data *alloc_data);
 void *qcom_tvm_heap_add_kernel_pool(struct dma_heap *heap, size_t size);

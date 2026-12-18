@@ -9,6 +9,8 @@
 
 #include <linux/types.h>
 
+#define MAX_MSG_SIZE 255
+
 static inline void *ipc_log_context_create(int max_num_pages,
 					   const char *name, int flags)
 {

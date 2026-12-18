@@ -59,3 +59,5 @@ obj-$(CONFIG_MEM_SHARE_QMI_SERVICE)	+= memshare/
 obj-y += dcvs/
 obj-$(CONFIG_QCOM_IPCLITE) += ipclite.o
 obj-$(CONFIG_QCOM_MEM_BUF_DEV) += mem_buf/
+obj-$(CONFIG_QTI_ALTMODE_GLINK) += altmode-glink.o
+obj-$(CONFIG_QTI_CHARGER_ULOG_GLINK) += charger-ulog-glink.o

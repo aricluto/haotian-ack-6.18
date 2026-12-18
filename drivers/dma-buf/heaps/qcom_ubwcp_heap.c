@@ -431,7 +431,7 @@ int msm_ubwcp_set_ops(init_buffer init_buf_fn_ptr,
 	if (ret)
 		return ret;
 
-#ifdef CONFIG_QCOM_DMABUF_HEAPS_UBWCP_MOVABLE
+#if IS_ENABLED(CONFIG_QCOM_DMABUF_HEAPS_UBWCP_MOVABLE)
 	ret = qcom_ubwcp_heap_create("qcom,ubwcp-movable", true);
 #endif
 	return ret;

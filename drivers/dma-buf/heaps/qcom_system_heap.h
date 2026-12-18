@@ -18,7 +18,7 @@ struct qcom_system_heap {
 	struct dynamic_page_pool **pool_list;
 };
 
-#ifdef CONFIG_QCOM_DMABUF_HEAPS_SYSTEM
+#if IS_ENABLED(CONFIG_QCOM_DMABUF_HEAPS_SYSTEM)
 void qcom_system_heap_create(const char *name, const char *system_alias, bool uncached);
 void qcom_system_heap_free(struct qcom_sg_buffer *buffer);
 struct page *qcom_sys_heap_alloc_largest_available(struct dynamic_page_pool **pools,

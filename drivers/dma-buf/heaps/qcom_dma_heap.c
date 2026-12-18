@@ -34,7 +34,7 @@ static int qcom_dma_heap_probe(struct platform_device *pdev)
 	struct platform_data *heaps;
 
 	qcom_system_heap_create("qcom,system", "system", false);
-#ifdef CONFIG_QCOM_DMABUF_HEAPS_SYSTEM_UNCACHED
+#if IS_ENABLED(CONFIG_QCOM_DMABUF_HEAPS_SYSTEM_UNCACHED)
 	qcom_system_heap_create("qcom,system-uncached", NULL, true);
 #endif
 	qcom_secure_system_heap_create("qcom,secure-pixel", NULL,

@@ -1,0 +1,2 @@
+obj-$(CONFIG_XM_POWER_SUPPLY)	+= sc8581/
+obj-$(CONFIG_MCA_CP_SC8541)	+= sc8541/

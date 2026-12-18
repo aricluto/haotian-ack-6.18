@@ -64,3 +64,4 @@ dwc3-msm-y				:= dwc3-msm-core.o debug_ipc.o
 ifneq ($(CONFIG_ARM64),)
 dwc3-msm-y				+= dwc3-msm-ops.o
 endif
+ccflags-y += -I$(srctree)/drivers/power/supply/mca/include

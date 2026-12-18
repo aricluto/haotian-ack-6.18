@@ -49,6 +49,13 @@ config UCSI_ACPI
 	  To compile the driver as a module, choose M here: the module will be
 	  called ucsi_acpi
 
+config UCSI_QTI_GLINK
+	tristate "UCSI Interface Driver for QTI PMIC"
+	depends on QTI_PMIC_GLINK
+	help
+	  This driver enables UCSI support on Qualcomm Technologies, Inc.
+	  platforms over PMIC Glink.
+
 config UCSI_STM32G0
 	tristate "UCSI Interface Driver for STM32G0"
 	depends on I2C

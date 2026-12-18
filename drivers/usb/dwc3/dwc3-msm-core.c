@@ -60,7 +60,7 @@
 #include "xhci.h"
 #include "debug-ipc.h"
 #if IS_REACHABLE(CONFIG_XM_POWER_SUPPLY)
-#include <linux/mca/common/mca_sysfs.h>
+#include <mca/common/mca_sysfs.h>
 #endif
 
 int usb_send_headset_msg(struct usb_device *udev);

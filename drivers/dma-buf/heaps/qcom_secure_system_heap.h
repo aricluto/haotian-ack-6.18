@@ -17,7 +17,7 @@ struct qcom_secure_system_heap {
 	struct list_head list;
 };
 
-#ifdef CONFIG_QCOM_DMABUF_HEAPS_SYSTEM_SECURE
+#if IS_ENABLED(CONFIG_QCOM_DMABUF_HEAPS_SYSTEM_SECURE)
 void qcom_secure_system_heap_create(const char *name, const char *secure_system_alias,
 				    int vmid);
 #else

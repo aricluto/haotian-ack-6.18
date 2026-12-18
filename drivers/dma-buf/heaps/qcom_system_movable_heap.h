@@ -8,7 +8,7 @@
 
 #include "qcom_dynamic_page_pool.h"
 
-#ifdef CONFIG_QCOM_DMABUF_HEAPS_SYSTEM_MOVABLE
+#if IS_ENABLED(CONFIG_QCOM_DMABUF_HEAPS_SYSTEM_MOVABLE)
 void qcom_sys_movable_heap_create(void);
 
 struct page *qcom_movable_heap_alloc_pages(struct dynamic_page_pool *pool);
