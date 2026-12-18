@@ -125,6 +125,25 @@ config PHY_QCOM_QUSB2
 	  PHY which is usually paired with either the ChipIdea or Synopsys DWC3
 	  USB IPs on MSM SOCs.
 
+config PHY_QCOM_UFS
+	tristate "Qualcomm Technologies, Inc. UFS PHY driver"
+	depends on OF && ARCH_QCOM
+	select GENERIC_PHY
+	help
+	  Enables support for UFS PHY on Qualcomm Technologies, Inc.
+	  chipsets.
+
+if PHY_QCOM_UFS
+
+config PHY_QCOM_UFS_V4_SUN
+	tristate "Qualcomm Technologies, Inc. UFS Sun Phy Driver"
+	depends on PHY_QCOM_UFS
+	help
+	  Support for UFS phy present on QCOM Sun chipsets.
+	  This is required to enable UFS on Sun chipset.
+
+endif
+
 config PHY_QCOM_EUSB2_REPEATER
 	tristate "Qualcomm PMIC eUSB2 Repeater Driver"
 	depends on OF && (ARCH_QCOM || COMPILE_TEST)

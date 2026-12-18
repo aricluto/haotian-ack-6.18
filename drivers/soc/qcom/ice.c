@@ -108,6 +108,8 @@ static bool qcom_ice_check_supported(struct qcom_ice *ice)
 {
 	u32 regval = qcom_ice_readl(ice, QCOM_ICE_REG_VERSION);
 	struct device *dev = ice->dev;
+	bool want_hwkm = qcom_ice_use_wrapped_keys ||
+		of_property_read_bool(dev->of_node, "qcom,ice-use-hwkm");
 	int major = FIELD_GET(GENMASK(31, 24), regval);
 	int minor = FIELD_GET(GENMASK(23, 16), regval);
 	int step = FIELD_GET(GENMASK(15, 0), regval);
@@ -149,14 +151,14 @@ static bool qcom_ice_check_supported(struct qcom_ice *ice)
 	if ((major >= 4 ||
 	     (major == 3 && (minor >= 3 || (minor == 2 && step >= 1)))) &&
 	    qcom_scm_has_wrapped_key_support()) {
-		if (qcom_ice_use_wrapped_keys) {
+		if (want_hwkm) {
 			dev_info(dev, "Using HWKM. Supporting wrapped keys only.\n");
 			ice->use_hwkm = true;
 		} else {
 			dev_info(dev, "Not using HWKM. Supporting raw keys only.\n");
 		}
-	} else if (qcom_ice_use_wrapped_keys) {
-		dev_warn(dev, "A supported HWKM is not present. Ignoring qcom_ice.use_wrapped_keys=1.\n");
+	} else if (want_hwkm) {
+		dev_warn(dev, "A supported HWKM is not present. Ignoring wrapped-key request.\n");
 	} else {
 		dev_info(dev, "A supported HWKM is not present. Supporting raw keys only.\n");
 	}
@@ -552,7 +554,9 @@ static struct qcom_ice *qcom_ice_create(struct device *dev,
 	 * Also, enable the clock before we check what HW version the driver
 	 * supports.
 	 */
-	engine->core_clk = devm_clk_get_optional_enabled(dev, "ice_core_clk");
+	engine->core_clk = devm_clk_get_optional_enabled(dev, "core_clk_ice");
+	if (!engine->core_clk)
+		engine->core_clk = devm_clk_get_optional_enabled(dev, "ice_core_clk");
 	if (!engine->core_clk)
 		engine->core_clk = devm_clk_get_optional_enabled(dev, "ice");
 	if (!engine->core_clk)
