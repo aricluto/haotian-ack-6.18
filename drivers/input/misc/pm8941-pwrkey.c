@@ -65,6 +65,13 @@ struct pm8941_data {
 	const char	*phys;
 };
 
+/* haotian 6.18 vendor compat: display power-key callback */
+#define PMIC_PWRKEY_BARK_TRIGGER	1
+#define PMIC_PWRKEY_TRIGGER		2
+typedef int (*mi_display_pwrkey_callback)(int);
+static mi_display_pwrkey_callback mi_display_pwrkey_cb;
+void mi_display_pwrkey_callback_set(mi_display_pwrkey_callback cb);
+
 struct pm8941_pwrkey {
 	struct device *dev;
 	int irq;
@@ -83,6 +90,12 @@ struct pm8941_pwrkey {
 	bool last_status;
 	const struct pm8941_data *data;
 };
+
+void mi_display_pwrkey_callback_set(mi_display_pwrkey_callback cb)
+{
+	mi_display_pwrkey_cb = cb;
+}
+EXPORT_SYMBOL(mi_display_pwrkey_callback_set);
 
 static int pm8941_reboot_notify(struct notifier_block *nb,
 				unsigned long code, void *unused)
@@ -183,6 +196,11 @@ static irqreturn_t pm8941_pwrkey_irq(int irq, void *_data)
 
 	input_report_key(pwrkey->input, pwrkey->code, sts);
 	input_sync(pwrkey->input);
+
+	if (pwrkey->code == KEY_POWER && !sts) {
+		if (mi_display_pwrkey_cb)
+			mi_display_pwrkey_cb(PMIC_PWRKEY_TRIGGER);
+	}
 
 	return IRQ_HANDLED;
 }

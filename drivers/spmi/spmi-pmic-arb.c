@@ -15,6 +15,7 @@
 #include <linux/of.h>
 #include <linux/of_address.h>
 #include <linux/of_irq.h>
+#include <linux/of_platform.h>
 #include <linux/platform_device.h>
 #include <linux/slab.h>
 #include <linux/spmi.h>
@@ -191,6 +192,7 @@ struct spmi_pmic_arb_bus {
 struct spmi_pmic_arb {
 	void __iomem		*rd_base;
 	void __iomem		*wr_base;
+	phys_addr_t		wr_base_phys;
 	void __iomem		*core;
 	resource_size_t		core_size;
 	u8			channel;
@@ -1793,6 +1795,65 @@ static void spmi_pmic_arb_deregister_buses(struct spmi_pmic_arb *pmic_arb)
 	}
 }
 
+int spmi_pmic_arb_map_address(const struct device *dev, u32 spmi_address,
+			      struct resource *res_out);
+
+int spmi_pmic_arb_map_address(const struct device *dev, u32 spmi_address,
+			      struct resource *res_out)
+{
+	struct device_node *ctrl_node;
+	struct platform_device *ctrl_pdev;
+	struct spmi_pmic_arb *pmic_arb;
+	struct spmi_pmic_arb_bus *bus;
+	int rc, size;
+	u8 sid, addr;
+
+	if (!dev || !dev->of_node || !res_out)
+		return -EINVAL;
+
+	ctrl_node = of_parse_phandle(dev->of_node, "qcom,pmic-arb", 0);
+	if (!ctrl_node)
+		return -ENODEV;
+
+	ctrl_pdev = of_find_device_by_node(ctrl_node);
+	of_node_put(ctrl_node);
+	if (!ctrl_pdev)
+		return -EPROBE_DEFER;
+
+	pmic_arb = platform_get_drvdata(ctrl_pdev);
+	if (!pmic_arb || !pmic_arb->buses_available || !pmic_arb->buses[0]) {
+		rc = -EPROBE_DEFER;
+		goto out_put;
+	}
+
+	bus = pmic_arb->buses[0];
+	sid = (spmi_address >> 16) & 0xF;
+	addr = spmi_address & 0xFFFF;
+
+	rc = pmic_arb->ver_ops->offset(bus, sid, addr, PMIC_ARB_CHANNEL_RW);
+	if (rc < 0)
+		goto out_put;
+
+	if (pmic_arb->ver_ops == &pmic_arb_v5)
+		size = 0x10000;
+	else if (pmic_arb->ver_ops == &pmic_arb_v7)
+		size = 0x1000;
+	else if (pmic_arb->ver_ops == &pmic_arb_v2 ||
+		 pmic_arb->ver_ops == &pmic_arb_v3)
+		size = 0x1000;
+	else
+		size = 0x80;
+
+	res_out->start = pmic_arb->wr_base_phys + rc;
+	res_out->end = res_out->start + size - 1;
+	rc = 0;
+
+out_put:
+	platform_device_put(ctrl_pdev);
+	return rc;
+}
+EXPORT_SYMBOL_GPL(spmi_pmic_arb_map_address);
+
 static int spmi_pmic_arb_probe(struct platform_device *pdev)
 {
 	struct spmi_pmic_arb *pmic_arb;
@@ -1831,6 +1892,19 @@ static int spmi_pmic_arb_probe(struct platform_device *pdev)
 	err = pmic_arb->ver_ops->get_core_resources(pdev, core);
 	if (err)
 		return err;
+
+	/* haotian 6.18 vendor compat: remember physical base for map_address */
+	if (hw_ver < PMIC_ARB_VERSION_V2_MIN) {
+		pmic_arb->wr_base_phys = res->start;
+	} else {
+		struct resource *chnls;
+
+		chnls = platform_get_resource_byname(pdev, IORESOURCE_MEM,
+						     "chnls");
+		if (!chnls)
+			return -EINVAL;
+		pmic_arb->wr_base_phys = chnls->start;
+	}
 
 	dev_info(dev, "PMIC arbiter version %s (0x%x)\n",
 		 pmic_arb->ver_ops->ver_str, hw_ver);

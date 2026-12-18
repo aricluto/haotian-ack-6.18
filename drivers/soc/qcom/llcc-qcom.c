@@ -20,6 +20,33 @@
 #include <linux/slab.h>
 #include <linux/soc/qcom/llcc-qcom.h>
 
+/* haotian 6.18 vendor compat: LLCC client staling API */
+enum llcc_staling_mode {
+	LLCC_STALING_MODE_CAPACITY,
+	LLCC_STALING_MODE_NOTIFY,
+	LLCC_STALING_MODE_MAX
+};
+
+enum llcc_staling_notify_op {
+	LLCC_NOTIFY_STALING_WRITEBACK,
+	LLCC_NOTIFY_STALING_NO_WRITEBACK,
+	LLCC_NOTIFY_STALING_OPS_MAX
+};
+
+struct llcc_staling_mode_params {
+	enum llcc_staling_mode staling_mode;
+	union {
+		struct staling_mode_notify_params {
+			u8 staling_distance;
+			enum llcc_staling_notify_op op;
+		} notify_params;
+	};
+};
+
+int llcc_configure_staling_mode(struct llcc_slice_desc *desc,
+				struct llcc_staling_mode_params *p);
+int llcc_notif_staling_inc_counter(struct llcc_slice_desc *desc);
+
 #define ACTIVATE                      BIT(0)
 #define DEACTIVATE                    BIT(1)
 #define ACT_CLEAR                     BIT(0)
@@ -51,6 +78,14 @@
 #define LLCC_TRP_ACT_CTRLn(n)         (n * SZ_4K)
 #define LLCC_TRP_ACT_CLEARn(n)        (8 + n * SZ_4K)
 #define LLCC_TRP_STATUSn(n)           (4 + n * SZ_4K)
+#define LLCC_TRP_STAL_ATTR0_CFGn(n)   (0xC + SZ_4K * (n))
+#define STALING_TRIGGER_MASK          0x1
+#define LLCC_TRP_STAL_ATTR1_CFGn(n)   (0x10 + SZ_4K * (n))
+#define NOTIFCN_BASED_INVDTN_EN_SHIFT 12
+#define STALING_ENABLE_MASK           0x1001
+#define FRAME_DISTANCE_SHIFT          4
+#define STALING_NUM_FRAMES_MASK       GENMASK(2 + FRAME_DISTANCE_SHIFT, \
+					FRAME_DISTANCE_SHIFT)
 #define LLCC_TRP_ATTR0_CFGn(n)        (0x21000 + SZ_8 * n)
 #define LLCC_TRP_ATTR1_CFGn(n)        (0x21004 + SZ_8 * n)
 #define LLCC_TRP_ATTR2_CFGn(n)        (0x21100 + SZ_4 * n)
@@ -75,6 +110,7 @@
 #define LLCC_VERSION_2_0_0_0          0x02000000
 #define LLCC_VERSION_2_1_0_0          0x02010000
 #define LLCC_VERSION_4_1_0_0          0x04010000
+#define LLCC_VERSION_5_0_0_0          0x05000000
 #define LLCC_VERSION_6_0_0_0          0X06000000
 
 /**
@@ -4048,6 +4084,100 @@ size_t llcc_get_slice_size(struct llcc_slice_desc *desc)
 	return desc->slice_size;
 }
 EXPORT_SYMBOL_GPL(llcc_get_slice_size);
+
+static int llcc_staling_conf_capacity(u32 sid, struct llcc_staling_mode_params *p)
+{
+	u32 notif_staling_reg;
+
+	notif_staling_reg = LLCC_TRP_STAL_ATTR1_CFGn(sid);
+
+	return regmap_update_bits(drv_data->bcast_regmap, notif_staling_reg,
+				 STALING_ENABLE_MASK,
+				 LLCC_STALING_MODE_CAPACITY);
+}
+
+static int llcc_staling_conf_notify(u32 sid, struct llcc_staling_mode_params *p)
+{
+	u32 notif_staling_reg, staling_distance, config;
+	int ret;
+
+	if (p->notify_params.op >= LLCC_NOTIFY_STALING_OPS_MAX)
+		return -EINVAL;
+
+	config = LLCC_STALING_MODE_NOTIFY;
+
+	if (drv_data->version >= LLCC_VERSION_6_0_0_0)
+		config |= p->notify_params.op << NOTIFCN_BASED_INVDTN_EN_SHIFT;
+
+	notif_staling_reg = LLCC_TRP_STAL_ATTR1_CFGn(sid);
+
+	ret = regmap_update_bits(drv_data->bcast_regmap, notif_staling_reg,
+				 STALING_ENABLE_MASK,
+				 config);
+	if (ret)
+		return ret;
+
+	staling_distance = p->notify_params.staling_distance << FRAME_DISTANCE_SHIFT;
+
+	return regmap_update_bits(drv_data->bcast_regmap, notif_staling_reg,
+				  STALING_NUM_FRAMES_MASK, staling_distance);
+}
+
+static int (*staling_mode_ops[LLCC_STALING_MODE_MAX])(u32, struct llcc_staling_mode_params *) = {
+	[LLCC_STALING_MODE_CAPACITY]	= llcc_staling_conf_capacity,
+	[LLCC_STALING_MODE_NOTIFY]	= llcc_staling_conf_notify,
+};
+
+int llcc_configure_staling_mode(struct llcc_slice_desc *desc,
+				struct llcc_staling_mode_params *p)
+{
+	u32 sid;
+	enum llcc_staling_mode m;
+
+	if (IS_ERR(drv_data))
+		return PTR_ERR(drv_data);
+
+	if (drv_data->version < LLCC_VERSION_5_0_0_0)
+		return -EOPNOTSUPP;
+
+	if (IS_ERR_OR_NULL(desc) || !p)
+		return -EINVAL;
+
+	sid = desc->slice_id;
+	m = p->staling_mode;
+
+	if (m >= LLCC_STALING_MODE_MAX)
+		return -EINVAL;
+
+	return (*staling_mode_ops[m])(sid, p);
+}
+EXPORT_SYMBOL_GPL(llcc_configure_staling_mode);
+
+int llcc_notif_staling_inc_counter(struct llcc_slice_desc *desc)
+{
+	u32 sid, stale_trigger_reg, discard;
+	int ret;
+
+	if (IS_ERR(drv_data))
+		return PTR_ERR(drv_data);
+
+	if (drv_data->version < LLCC_VERSION_5_0_0_0)
+		return -EOPNOTSUPP;
+
+	if (IS_ERR_OR_NULL(desc))
+		return -EINVAL;
+
+	sid = desc->slice_id;
+	stale_trigger_reg = LLCC_TRP_STAL_ATTR0_CFGn(sid);
+
+	ret = regmap_update_bits(drv_data->bcast_regmap, stale_trigger_reg,
+				 STALING_TRIGGER_MASK, STALING_TRIGGER_MASK);
+	if (ret)
+		return ret;
+
+	return regmap_read(drv_data->bcast_regmap, stale_trigger_reg, &discard);
+}
+EXPORT_SYMBOL_GPL(llcc_notif_staling_inc_counter);
 
 static int _qcom_llcc_cfg_program(const struct llcc_slice_config *config,
 				  const struct qcom_llcc_config *cfg)
