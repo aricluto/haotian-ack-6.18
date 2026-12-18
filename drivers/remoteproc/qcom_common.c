@@ -146,10 +146,10 @@ static int qcom_add_minidump_segments(struct rproc *rproc, struct minidump_subsy
 	return 0;
 }
 
-void qcom_minidump(struct rproc *rproc, unsigned int minidump_id,
+void qcom_minidump_ext(struct rproc *rproc, unsigned int minidump_id,
 		void (*rproc_dumpfn_t)(struct rproc *rproc,
 		struct rproc_dump_segment *segment, void *dest, size_t offset,
-		size_t size))
+		size_t size), bool both_dumps)
 {
 	int ret;
 	struct minidump_subsystem *subsystem;
@@ -177,6 +177,9 @@ void qcom_minidump(struct rproc *rproc, unsigned int minidump_id,
 		return rproc_coredump(rproc);
 	}
 
+	if (both_dumps)
+		rproc_coredump(rproc);
+
 	if (le32_to_cpu(subsystem->encryption_status) != MINIDUMP_SS_ENCR_DONE) {
 		dev_err(&rproc->dev, "Minidump not ready, skipping\n");
 		return;
@@ -196,6 +199,15 @@ void qcom_minidump(struct rproc *rproc, unsigned int minidump_id,
 	rproc_coredump_using_sections(rproc);
 clean_minidump:
 	qcom_minidump_cleanup(rproc);
+}
+EXPORT_SYMBOL_GPL(qcom_minidump_ext);
+
+void qcom_minidump(struct rproc *rproc, unsigned int minidump_id,
+		void (*rproc_dumpfn_t)(struct rproc *rproc,
+		struct rproc_dump_segment *segment, void *dest, size_t offset,
+		size_t size))
+{
+	qcom_minidump_ext(rproc, minidump_id, rproc_dumpfn_t, false);
 }
 EXPORT_SYMBOL_GPL(qcom_minidump);
 

@@ -51,6 +51,14 @@ void qcom_minidump(struct rproc *rproc, unsigned int minidump_id,
 			void (*rproc_dumpfn_t)(struct rproc *rproc,
 				struct rproc_dump_segment *segment, void *dest, size_t offset,
 				size_t size));
+void qcom_minidump_ext(struct rproc *rproc, unsigned int minidump_id,
+			void (*rproc_dumpfn_t)(struct rproc *rproc,
+				struct rproc_dump_segment *segment, void *dest, size_t offset,
+				size_t size),
+			bool both_dumps);
+
+/* Vendor SOCCP power state control, exported by qcom_q6v5_pas.ko */
+int rproc_set_state(struct rproc *rproc, bool state);
 
 void qcom_add_glink_subdev(struct rproc *rproc, struct qcom_rproc_glink *glink,
 			   const char *ssr_name);
