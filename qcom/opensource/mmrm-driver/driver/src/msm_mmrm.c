@@ -542,16 +542,17 @@ err_exit:
 	return rc;
 }
 
-static int msm_mmrm_remove(struct platform_device *pdev)
+static void msm_mmrm_remove(struct platform_device *pdev)
 {
-	int rc = 0;
-
-	VERIFY_PDEV(pdev);
+	if (!pdev) {
+		d_mpr_e("%s: null platform dev\n", __func__);
+		return;
+	}
 
 	drv_data = dev_get_drvdata(&pdev->dev);
 	if (!drv_data) {
 		d_mpr_e("%s: null driver data\n", __func__);
-		return -EINVAL;
+		return;
 	}
 
 	if (drv_data->is_clk_scaling_supported) {
@@ -563,12 +564,6 @@ static int msm_mmrm_remove(struct platform_device *pdev)
 
 	dev_set_drvdata(&pdev->dev, NULL);
 	RESET_DRV_DATA(drv_data);
-
-	return rc;
-
-err_exit:
-	d_mpr_e("%s: error = %d\n", __func__, rc);
-	return rc;
 }
 
 static const struct of_device_id msm_mmrm_dt_match[] = {
