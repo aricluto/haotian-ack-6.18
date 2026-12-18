@@ -154,6 +154,9 @@ config INTERCONNECT_QCOM_RPMH_POSSIBLE
 	  but in order to avoid link failures, drivers must not be built-in
 	  when QCOM_RPMH or QCOM_COMMAND_DB are loadable modules
 
+config INTERCONNECT_QCOM_QOS
+	tristate
+
 config INTERCONNECT_QCOM_RPMH
 	tristate
 
@@ -354,6 +357,17 @@ config INTERCONNECT_QCOM_SM8650
 	help
 	  This is a driver for the Qualcomm Network-on-Chip on SM8650-based
 	  platforms.
+
+config INTERCONNECT_QCOM_SUN
+	tristate "SUN interconnect driver"
+	depends on INTERCONNECT_QCOM
+	depends on OF
+	select INTERCONNECT_QCOM_BCM_VOTER
+	select INTERCONNECT_QCOM_RPMH
+	select INTERCONNECT_QCOM_QOS
+	help
+	  This is a driver for the Qualcomm Technologies, Inc. Network-on-Chip
+	  on Sun-based platforms.
 
 config INTERCONNECT_QCOM_SM8750
 	tristate "Qualcomm SM8750 interconnect driver"
