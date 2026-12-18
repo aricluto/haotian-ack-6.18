@@ -47,13 +47,13 @@ static int default_reset(struct sde_hw_ctl *ctl)
 	return -EINVAL;
 }
 
-struct sde_reg_dma_buffer *default_alloc_reg_dma_buf(u32 size, u32 dpu_idx)
+static struct sde_reg_dma_buffer *default_alloc_reg_dma_buf(u32 size, u32 dpu_idx)
 {
 	DRM_ERROR("not implemented\n");
 	return ERR_PTR(-EINVAL);
 }
 
-int default_dealloc_reg_dma(struct sde_reg_dma_buffer *lut_buf, u32 dpu_idx)
+static int default_dealloc_reg_dma(struct sde_reg_dma_buffer *lut_buf, u32 dpu_idx)
 {
 	DRM_ERROR("not implemented\n");
 	return -EINVAL;

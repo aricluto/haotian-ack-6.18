@@ -1258,6 +1258,8 @@ struct msm_drm_private {
 	 */
 	struct list_head inactive_list;
 	struct mutex mm_lock;
+	/* haotian 6.18: replaces removed drm_device.struct_mutex for GEM ops */
+	struct mutex gem_lock;
 
 	struct workqueue_struct *wq;
 
@@ -1543,7 +1545,13 @@ struct drm_framebuffer *msm_framebuffer_init(struct drm_device *dev,
 		const struct drm_mode_fb_cmd2 *mode_cmd,
 		struct drm_gem_object **bos);
 struct drm_framebuffer *msm_framebuffer_create(struct drm_device *dev,
-		struct drm_file *file, const struct drm_mode_fb_cmd2 *mode_cmd);
+		struct drm_file *file, const struct drm_format_info *info,
+		const struct drm_mode_fb_cmd2 *mode_cmd);
+static inline struct mutex *msm_gem_lock(struct drm_device *dev)
+{
+	return &((struct msm_drm_private *)dev->dev_private)->gem_lock;
+}
+bool msm_iommu_present(void);
 int msm_framebuffer_set_cache_hint(struct drm_framebuffer *fb,
 		u32 flags, u32 rd_type, u32 wr_type);
 int msm_framebuffer_get_cache_hint(struct drm_framebuffer *fb,

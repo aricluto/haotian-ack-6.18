@@ -572,7 +572,7 @@ static void _sde_encoder_phys_vid_avr_ctrl(struct sde_encoder_phys *phys_enc)
 			sde_enc->disp_info.vrr_caps.video_psr_support);
 }
 
-void _sde_encoder_phys_vid_setup_panic_ctrl(struct sde_encoder_phys *phys_enc)
+static void _sde_encoder_phys_vid_setup_panic_ctrl(struct sde_encoder_phys *phys_enc)
 {
 	struct sde_encoder_virt *sde_enc = to_sde_encoder_virt(phys_enc->parent);
 	struct sde_encoder_phys_vid *vid_enc = to_sde_encoder_phys_vid(phys_enc);
@@ -2475,7 +2475,7 @@ static void sde_encoder_phys_vid_timing_engine_disable_wait(struct sde_encoder_p
 	}
 }
 
-void sde_encoder_phys_vid_idle_pc_enter(struct sde_encoder_phys *phys_enc)
+static void sde_encoder_phys_vid_idle_pc_enter(struct sde_encoder_phys *phys_enc)
 {
 	struct sde_encoder_virt *sde_enc;
 	struct sde_hw_intf_cfg_v1 *intf_cfg;
@@ -2531,7 +2531,7 @@ void sde_encoder_phys_vid_idle_pc_enter(struct sde_encoder_phys *phys_enc)
 		c_conn->qsync_mode = SDE_RM_QSYNC_DISABLED;
 }
 
-void sde_encoder_phys_vid_idle_pc_exit(struct sde_encoder_phys *phys_enc)
+static void sde_encoder_phys_vid_idle_pc_exit(struct sde_encoder_phys *phys_enc)
 {
 	struct drm_connector *drm_conn = phys_enc->connector;
 	struct sde_hw_intf *intf;
@@ -2901,7 +2901,7 @@ static int sde_encoder_phys_vid_wait_for_active(
 	return -EINVAL;
 }
 
-void sde_encoder_phys_vid_add_enc_to_minidump(struct sde_encoder_phys *phys_enc)
+static void sde_encoder_phys_vid_add_enc_to_minidump(struct sde_encoder_phys *phys_enc)
 {
 	struct sde_encoder_phys_vid *vid_enc;
 	vid_enc =  to_sde_encoder_phys_vid(phys_enc);
@@ -2909,7 +2909,7 @@ void sde_encoder_phys_vid_add_enc_to_minidump(struct sde_encoder_phys *phys_enc)
 	sde_mini_dump_add_va_region("sde_enc_phys_vid", sizeof(*vid_enc), vid_enc);
 }
 
-void sde_encoder_phys_vid_cesta_ctrl_cfg(struct sde_encoder_phys *phys_enc,
+static void sde_encoder_phys_vid_cesta_ctrl_cfg(struct sde_encoder_phys *phys_enc,
 		struct sde_cesta_ctrl_cfg *cfg, bool *req_flush, bool *req_scc)
 {
 	struct sde_encoder_virt *sde_enc = to_sde_encoder_virt(phys_enc->parent);
@@ -3072,28 +3072,21 @@ struct sde_encoder_phys *sde_encoder_phys_vid_init(
 
 skip_irq_init:
 	phys_enc->enable_state = SDE_ENC_DISABLED;
-	hrtimer_init(&phys_enc->sde_vrr_cfg.freq_step_timer,
-		CLOCK_MONOTONIC, HRTIMER_MODE_REL);
-	phys_enc->sde_vrr_cfg.freq_step_timer.function =
-		sde_encoder_phys_vid_freq_step_callback;
-	hrtimer_init(&phys_enc->sde_vrr_cfg.arp_transition_timer,
-		CLOCK_MONOTONIC, HRTIMER_MODE_REL);
-	phys_enc->sde_vrr_cfg.arp_transition_timer.function =
-		sde_encoder_phys_vid_arp_transition_timer_cb;
-	hrtimer_init(&phys_enc->sde_vrr_cfg.self_refresh_timer,
-		CLOCK_MONOTONIC, HRTIMER_MODE_REL);
-	phys_enc->sde_vrr_cfg.self_refresh_timer.function =
-		sde_encoder_phys_phys_self_refresh_helper;
-
-	hrtimer_init(&phys_enc->sde_vrr_cfg.backlight_timer,
-		CLOCK_MONOTONIC, HRTIMER_MODE_REL);
-	phys_enc->sde_vrr_cfg.backlight_timer.function =
-		sde_encoder_phys_backlight_timer_cb;
-
-	hrtimer_init(&phys_enc->empulse_backup_timer,
-		CLOCK_MONOTONIC, HRTIMER_MODE_REL);
-	phys_enc->empulse_backup_timer.function =
-		sde_encoder_phys_vid_esync_backup_sim;
+	hrtimer_setup(&phys_enc->sde_vrr_cfg.freq_step_timer,
+		sde_encoder_phys_vid_freq_step_callback, CLOCK_MONOTONIC,
+		HRTIMER_MODE_REL);
+	hrtimer_setup(&phys_enc->sde_vrr_cfg.arp_transition_timer,
+		sde_encoder_phys_vid_arp_transition_timer_cb, CLOCK_MONOTONIC,
+		HRTIMER_MODE_REL);
+	hrtimer_setup(&phys_enc->sde_vrr_cfg.self_refresh_timer,
+		sde_encoder_phys_phys_self_refresh_helper, CLOCK_MONOTONIC,
+		HRTIMER_MODE_REL);
+	hrtimer_setup(&phys_enc->sde_vrr_cfg.backlight_timer,
+		sde_encoder_phys_backlight_timer_cb, CLOCK_MONOTONIC,
+		HRTIMER_MODE_REL);
+	hrtimer_setup(&phys_enc->empulse_backup_timer,
+		sde_encoder_phys_vid_esync_backup_sim, CLOCK_MONOTONIC,
+		HRTIMER_MODE_REL);
 
 	SDE_DEBUG_VIDENC(vid_enc, "created intf idx:%d\n", p->intf_idx);
 

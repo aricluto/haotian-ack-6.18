@@ -12,6 +12,7 @@
 #include <linux/mutex.h>
 #include <drm/drm_crtc.h>
 #include <linux/soc/qcom/llcc-qcom.h>
+#include <linux/soc/qcom/llcc-qcom-vendor.h>
 
 #include "sde_hw_catalog.h"
 #include "sde_power_handle.h"

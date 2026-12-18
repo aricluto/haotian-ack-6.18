@@ -115,6 +115,7 @@ static const struct of_device_id msm_dsi_phy_of_match[] = {
 	  .data = &dsi_phy_v7_2,},
 	{}
 };
+MODULE_DEVICE_TABLE(of, msm_dsi_phy_of_match);
 
 int dsi_phy_get_version(struct msm_dsi_phy *phy)
 {
@@ -493,15 +494,16 @@ fail:
 	return rc;
 }
 
-static int dsi_phy_driver_remove(struct platform_device *pdev)
+static void dsi_phy_driver_remove(struct platform_device *pdev)
 {
+
 	int rc = 0;
 	struct msm_dsi_phy *phy = platform_get_drvdata(pdev);
 	struct list_head *pos, *tmp;
 
 	if (!pdev || !phy) {
 		DSI_PHY_ERR(phy, "Invalid device\n");
-		return -EINVAL;
+		return;
 	}
 
 	mutex_lock(&dsi_phy_list_lock);
@@ -538,7 +540,7 @@ static int dsi_phy_driver_remove(struct platform_device *pdev)
 
 	platform_set_drvdata(pdev, NULL);
 
-	return 0;
+	return;
 }
 
 static struct platform_driver dsi_phy_platform_driver = {

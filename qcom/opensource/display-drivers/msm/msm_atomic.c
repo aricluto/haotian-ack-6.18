@@ -387,7 +387,7 @@ msm_crtc_set_mode(struct drm_device *dev, struct drm_atomic_state *old_state)
  * and do the plane commits at the end. This is useful for drivers doing runtime
  * PM since planes updates then only happen when the CRTC is actually enabled.
  */
-void msm_atomic_helper_commit_modeset_disables(struct drm_device *dev,
+static void msm_atomic_helper_commit_modeset_disables(struct drm_device *dev,
 		struct drm_atomic_state *old_state)
 {
 	msm_disable_outputs(dev, old_state);
@@ -564,7 +564,7 @@ static void msm_atomic_helper_commit_modeset_enables(struct drm_device *dev,
 }
 
 #if (LINUX_VERSION_CODE >= KERNEL_VERSION(5, 19, 0))
-struct dma_fence *msm_dma_resv_get_excl(struct drm_plane_state *new_plane_state,
+static struct dma_fence *msm_dma_resv_get_excl(struct drm_plane_state *new_plane_state,
 		struct msm_gem_object *msm_obj)
 {
 	enum dma_resv_usage usage;

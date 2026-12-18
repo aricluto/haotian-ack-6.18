@@ -1270,7 +1270,7 @@ end:
 	return ret;
 }
 
-void sde_encoder_phys_cmd_dynamic_irq_control(struct sde_encoder_phys *phys_enc, bool enable)
+static void sde_encoder_phys_cmd_dynamic_irq_control(struct sde_encoder_phys *phys_enc, bool enable)
 {
 	struct sde_encoder_virt *sde_enc;
 
@@ -1313,7 +1313,7 @@ void sde_encoder_phys_cmd_dynamic_irq_control(struct sde_encoder_phys *phys_enc,
 	}
 }
 
-void sde_encoder_phys_cmd_irq_control(struct sde_encoder_phys *phys_enc,
+static void sde_encoder_phys_cmd_irq_control(struct sde_encoder_phys *phys_enc,
 		bool enable)
 {
 	struct sde_encoder_phys_cmd *cmd_enc;
@@ -2613,7 +2613,7 @@ static void sde_encoder_phys_cmd_setup_vsync_source(struct sde_encoder_phys *phy
 				vsync_source);
 }
 
-void sde_encoder_phys_cmd_add_enc_to_minidump(struct sde_encoder_phys *phys_enc)
+static void sde_encoder_phys_cmd_add_enc_to_minidump(struct sde_encoder_phys *phys_enc)
 {
 	struct sde_encoder_phys_cmd *cmd_enc;
 	cmd_enc =  to_sde_encoder_phys_cmd(phys_enc);
@@ -2621,7 +2621,7 @@ void sde_encoder_phys_cmd_add_enc_to_minidump(struct sde_encoder_phys *phys_enc)
 	sde_mini_dump_add_va_region("sde_enc_phys_cmd", sizeof(*cmd_enc), cmd_enc);
 }
 
-void sde_encoder_phys_cmd_cesta_ctrl_cfg(struct sde_encoder_phys *phys_enc,
+static void sde_encoder_phys_cmd_cesta_ctrl_cfg(struct sde_encoder_phys *phys_enc,
 		struct sde_cesta_ctrl_cfg *cfg, bool *req_flush, bool *req_scc)
 {
 	struct sde_encoder_virt *sde_enc = to_sde_encoder_virt(phys_enc->parent);
@@ -2840,15 +2840,12 @@ struct sde_encoder_phys *sde_encoder_phys_cmd_init(
 		list_add(&cmd_enc->te_timestamp[i].list,
 				&cmd_enc->te_timestamp_list);
 
-	hrtimer_init(&phys_enc->sde_vrr_cfg.self_refresh_timer,
-		CLOCK_MONOTONIC, HRTIMER_MODE_REL);
-	phys_enc->sde_vrr_cfg.self_refresh_timer.function =
-		sde_encoder_phys_phys_self_refresh_helper;
-
-	hrtimer_init(&phys_enc->sde_vrr_cfg.backlight_timer,
-		CLOCK_MONOTONIC, HRTIMER_MODE_REL);
-	phys_enc->sde_vrr_cfg.backlight_timer.function =
-		sde_encoder_phys_backlight_timer_cb;
+	hrtimer_setup(&phys_enc->sde_vrr_cfg.self_refresh_timer,
+		sde_encoder_phys_phys_self_refresh_helper, CLOCK_MONOTONIC,
+		HRTIMER_MODE_REL);
+	hrtimer_setup(&phys_enc->sde_vrr_cfg.backlight_timer,
+		sde_encoder_phys_backlight_timer_cb, CLOCK_MONOTONIC,
+		HRTIMER_MODE_REL);
 
 	SDE_DEBUG_CMDENC(cmd_enc, "created\n");
 

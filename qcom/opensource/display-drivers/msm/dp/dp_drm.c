@@ -60,6 +60,7 @@ void convert_to_drm_mode(const struct dp_display_mode *dp_mode,
 }
 
 static int dp_bridge_attach(struct drm_bridge *dp_bridge,
+				struct drm_encoder *encoder,
 				enum drm_bridge_attach_flags flags)
 {
 	struct dp_bridge *bridge = to_dp_bridge(dp_bridge);
@@ -721,7 +722,7 @@ void dp_drm_bridge_deinit(void *data)
 }
 
 enum drm_mode_status dp_connector_mode_valid(struct drm_connector *connector,
-		struct drm_display_mode *mode, void *display,
+		const struct drm_display_mode *mode, void *display,
 		const struct msm_resource_caps_info *avail_res)
 {
 	int rc = 0, vrefresh;
@@ -744,6 +745,8 @@ enum drm_mode_status dp_connector_mode_valid(struct drm_connector *connector,
 	dp_disp = display;
 	dp_panel = sde_conn->drv_panel;
 
+	struct drm_display_mode *mut_mode = (struct drm_display_mode *)mode;
+
 	vrefresh = drm_mode_vrefresh(mode);
 
 	rc = dp_disp->get_available_dp_resources(dp_disp, avail_res,
@@ -763,11 +766,11 @@ enum drm_mode_status dp_connector_mode_valid(struct drm_connector *connector,
 			mode->picture_aspect_ratio != dp_panel->aspect_ratio))
 		return MODE_BAD;
 	else if (dp_panel->mode_override)
-		mode->type |= DRM_MODE_TYPE_PREFERRED;
+		mut_mode->type |= DRM_MODE_TYPE_PREFERRED;
 
 validate_mode:
 	return dp_disp->validate_mode(dp_disp, sde_conn->drv_panel,
-			mode, &avail_dp_res);
+			mut_mode, &avail_dp_res);
 }
 
 int dp_connector_update_pps(struct drm_connector *connector,

@@ -15,6 +15,7 @@
 #include "dsi_parser.h"
 #include "mi_panel_id.h"
 #include <linux/soc/qcom/smem.h>
+#include "mi_disp_parser.h"
 
 #define DEFAULT_MAX_BRIGHTNESS_CLONE      ((1 << 14) -1)
 #define SMEM_SW_DISPLAY_GAMMA_TABLE 498

@@ -1015,7 +1015,7 @@ static const struct file_operations msm_lease_fops = {
 	.compat_ioctl       = msm_lease_compat_ioctl,
 	.poll               = drm_poll,
 	.read               = drm_read,
-	.llseek             = no_llseek,
+	.llseek             = noop_llseek,
 	.mmap               = msm_lease_mmap,
 };
 

@@ -434,7 +434,7 @@ void shd_skip_shared_plane_update(struct drm_plane *plane, struct drm_crtc *crtc
 
 static int shd_display_set_default_clock(struct drm_crtc_state *crtc_state,
 					 struct drm_connector_state *conn_state,
-					 struct drm_display_mode *mode)
+					 const struct drm_display_mode *mode)
 {
 	struct msm_drm_private *priv;
 	struct sde_kms *sde_kms;
@@ -947,7 +947,7 @@ static int shd_connector_get_modes(struct drm_connector *connector, void *data,
 }
 
 static enum drm_mode_status shd_connector_mode_valid(struct drm_connector *connector,
-						     struct drm_display_mode *mode, void *display,
+						     const struct drm_display_mode *mode, void *display,
 						     const struct msm_resource_caps_info *avail_res)
 {
 	return MODE_OK;
@@ -1340,7 +1340,7 @@ static int shd_parse_base(struct drm_device *drm_dev, struct shd_display_base *b
 {
 	struct device_node *of_node = base->of_node;
 	struct device_node *node = NULL;
-	struct drm_display_mode *mode = &base->mode;
+	const struct drm_display_mode *mode = &base->mode;
 	u32 h_front_porch, h_pulse_width, h_back_porch;
 	u32 v_front_porch, v_pulse_width, v_back_porch;
 	bool h_active_high, v_active_high;
@@ -1633,13 +1633,14 @@ error:
  * sde_shd_remove - unload shared display module
  * @pdev:	Pointer to platform device
  */
-static int sde_shd_remove(struct platform_device *pdev)
+static void sde_shd_remove(struct platform_device *pdev)
 {
+
 	struct shd_display *shd_dev;
 
 	shd_dev = platform_get_drvdata(pdev);
 	if (!shd_dev)
-		return 0;
+		return;
 
 	list_del_init(&shd_dev->head);
 	if (list_empty(&shd_dev->base->disp_list))
@@ -1647,7 +1648,7 @@ static int sde_shd_remove(struct platform_device *pdev)
 
 	platform_set_drvdata(pdev, NULL);
 
-	return 0;
+	return;
 }
 
 static const struct of_device_id dt_match[] = {

@@ -37,6 +37,12 @@
 #include "mi_disp_dbv_data.h"
 #include "mi_disp_lhbm.h"
 
+ssize_t mi_dsi_panel_lockdown_info_read(unsigned char *plockdowninfo);
+
+void mi_display_gesture_callback_register(void (*cb)(void));
+
+void dsi_panel_gesture_enable(bool enable);
+
 #define SMEM_SW_DISPLAY_LOCKDOWN_TABLE 499
 #define SMEM_SW_DISPLAY_PEAK_OFFSET_TABLE 502
 #define to_dsi_display(x) container_of(x, struct dsi_display, host)
@@ -367,7 +373,7 @@ int mi_dsi_panel_esd_irq_ctrl_locked(struct dsi_panel *panel,
 		if (mi_cfg->esd_err_irq) {
 			if (enable) {
 				if (!mi_cfg->esd_err_enabled) {
-					irq_clear_pending_edge(mi_cfg->esd_err_irq);
+					irq_set_irqchip_state(mi_cfg->esd_err_irq, IRQCHIP_STATE_PENDING, false);
 					enable_irq_wake(mi_cfg->esd_err_irq);
 					enable_irq(mi_cfg->esd_err_irq);
 					mi_cfg->esd_err_enabled = true;
@@ -394,7 +400,7 @@ int mi_dsi_panel_esd_irq_ctrl_locked(struct dsi_panel *panel,
 			if (mi_cfg->esd_err_irq_second) {
 				if (enable) {
 					if (!mi_cfg->esd_err_enabled_second) {
-						irq_clear_pending_edge(mi_cfg->esd_err_irq_second);
+						irq_set_irqchip_state(mi_cfg->esd_err_irq_second, IRQCHIP_STATE_PENDING, false);
 						enable_irq_wake(mi_cfg->esd_err_irq_second);
 						enable_irq(mi_cfg->esd_err_irq_second);
 						mi_cfg->esd_err_enabled_second = true;
@@ -490,7 +496,7 @@ static void mi_disp_timming_switch_delayed_work_handler(struct kthread_work *wor
 	kfree(delayed_work);
 }
 
-int mi_dsi_panel_tigger_timming_switch_delayed_work(struct dsi_panel *panel)
+static __maybe_unused int mi_dsi_panel_tigger_timming_switch_delayed_work(struct dsi_panel *panel)
 {
 	int disp_id = 0;
 	struct disp_feature *df = mi_get_disp_feature();
@@ -696,7 +702,7 @@ bool is_hbm_fod_on(struct dsi_panel *panel)
 	return is_fod_on;
 }
 
-bool is_dc_on_skip_backlight(struct dsi_panel *panel, u32 bl_lvl)
+static bool is_dc_on_skip_backlight(struct dsi_panel *panel, u32 bl_lvl)
 {
 	struct mi_dsi_panel_cfg *mi_cfg = &panel->mi_cfg;
 
@@ -1260,7 +1266,7 @@ ssize_t mi_dsi_panel_show_dsi_cmd_set_type(struct dsi_panel *panel,
 	return count;
 }
 
-int mi_dsi_panel_update_doze_cmd_locked(struct dsi_panel *panel, u8 value)
+static __maybe_unused int mi_dsi_panel_update_doze_cmd_locked(struct dsi_panel *panel, u8 value)
 {
 	int rc = 0;
 	struct dsi_display_mode *cur_mode = NULL;
@@ -1829,7 +1835,7 @@ int mi_dsi_panel_nova_csc_by_temper_comp_locked(struct dsi_panel *panel, int tem
 	return rc;
 }
 
-int mi_dsi_panel_set_dbi_by_temp(struct dsi_panel *panel, int temp_val)
+static __maybe_unused int mi_dsi_panel_set_dbi_by_temp(struct dsi_panel *panel, int temp_val)
 {
 	int rc = 0;
 
@@ -4265,4 +4271,4 @@ ssize_t mi_dsi_panel_lockdown_info_read( unsigned char *plockdowninfo)
 }
 EXPORT_SYMBOL(mi_dsi_panel_lockdown_info_read);
 
-MODULE_IMPORT_NS(VFS_internal_I_am_really_a_filesystem_and_am_NOT_a_driver);
+MODULE_IMPORT_NS("ANDROID_GKI_VFS_internal_I_am_really_a_filesystem_and_am_NOT_a_driver");

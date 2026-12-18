@@ -7,6 +7,7 @@
 #define pr_fmt(fmt) "mi_sde_connector:[%s:%d] " fmt, __func__, __LINE__
 
 #include <drm/sde_drm.h>
+#include <linux/vmalloc.h>
 #include "msm_drv.h"
 #include "sde_connector.h"
 #include "sde_encoder.h"

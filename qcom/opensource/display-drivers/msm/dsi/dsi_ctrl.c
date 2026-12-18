@@ -95,6 +95,7 @@ static const struct of_device_id msm_dsi_of_match[] = {
 	},
 	{}
 };
+MODULE_DEVICE_TABLE(of, msm_dsi_of_match);
 
 #if IS_ENABLED(CONFIG_DEBUG_FS)
 static ssize_t debugfs_state_info_read(struct file *file,
@@ -2060,16 +2061,16 @@ static int dsi_ctrl_buffer_deinit(struct dsi_ctrl *dsi_ctrl)
 
 		msm_gem_put_iova(dsi_ctrl->tx_cmd_buf, aspace);
 
-		mutex_lock(&dsi_ctrl->drm_dev->struct_mutex);
+		mutex_lock(msm_gem_lock(dsi_ctrl->drm_dev));
 		msm_gem_free_object(dsi_ctrl->tx_cmd_buf);
-		mutex_unlock(&dsi_ctrl->drm_dev->struct_mutex);
+		mutex_unlock(msm_gem_lock(dsi_ctrl->drm_dev));
 		dsi_ctrl->tx_cmd_buf = NULL;
 	}
 
 	return 0;
 }
 
-int dsi_ctrl_buffer_init(struct dsi_ctrl *dsi_ctrl)
+static __maybe_unused int dsi_ctrl_buffer_init(struct dsi_ctrl *dsi_ctrl)
 {
 	int rc = 0;
 	u64 iova = 0;
@@ -2269,8 +2270,9 @@ fail:
 	return rc;
 }
 
-static int dsi_ctrl_dev_remove(struct platform_device *pdev)
+static void dsi_ctrl_dev_remove(struct platform_device *pdev)
 {
+
 	int rc = 0;
 	struct dsi_ctrl *dsi_ctrl;
 	struct list_head *pos, *tmp;
@@ -2311,7 +2313,7 @@ static int dsi_ctrl_dev_remove(struct platform_device *pdev)
 	devm_kfree(&pdev->dev, dsi_ctrl);
 
 	platform_set_drvdata(pdev, NULL);
-	return 0;
+	return;
 }
 
 static struct platform_driver dsi_ctrl_driver = {

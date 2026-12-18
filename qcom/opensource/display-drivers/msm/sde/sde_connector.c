@@ -6,6 +6,7 @@
 
 #define pr_fmt(fmt)	"[drm:%s:%d] " fmt, __func__, __LINE__
 #include "msm_drv.h"
+#include <linux/vmalloc.h>
 #include "sde_dbg.h"
 
 #include "sde_kms.h"
@@ -1204,7 +1205,7 @@ static int _sde_connector_update_bl_scale(struct sde_connector *c_conn)
 	return rc;
 }
 
-void sde_connector_set_colorspace(struct sde_connector *c_conn)
+static void sde_connector_set_colorspace(struct sde_connector *c_conn)
 {
 	int rc = 0;
 
@@ -1486,7 +1487,7 @@ static bool sde_connector_power_on_off_frame(struct drm_connector *connector)
 	return false;
 }
 
-int sde_connector_check_update_vhm_cmd(struct drm_connector *connector)
+static int sde_connector_check_update_vhm_cmd(struct drm_connector *connector)
 {
 	struct sde_connector *c_conn;
 	struct msm_freq_step_pattern *freq_pattern;
@@ -3566,7 +3567,7 @@ static int sde_connector_get_modes(struct drm_connector *connector)
 
 static enum drm_mode_status
 sde_connector_mode_valid(struct drm_connector *connector,
-		struct drm_display_mode *mode)
+		const struct drm_display_mode *mode)
 {
 	struct sde_connector *c_conn;
 	struct msm_resource_caps_info avail_res;

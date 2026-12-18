@@ -52,6 +52,7 @@
 #include "dp_drm.h"
 #include "dp_debug.h"
 #include "dp_parser.h"
+#include "dp_mst_drm.h"
 
 #define DP_MST_DEBUG(fmt, ...) DP_DEBUG(fmt, ##__VA_ARGS__)
 #define DP_MST_INFO(fmt, ...) DP_INFO(fmt, ##__VA_ARGS__)
@@ -74,9 +75,14 @@ struct dp_drm_mst_fw_helper_ops {
 	int (*update_payload_part1)(struct drm_dp_mst_topology_mgr *mgr,
 			struct drm_dp_mst_topology_state *mst_state,
 			struct drm_dp_mst_atomic_payload *payload);
+#if (KERNEL_VERSION(6, 18, 0) <= LINUX_VERSION_CODE)
+	int (*update_payload_part2)(struct drm_dp_mst_topology_mgr *mgr,
+			struct drm_dp_mst_atomic_payload *payload);
+#else
 	int (*update_payload_part2)(struct drm_dp_mst_topology_mgr *mgr,
 			struct drm_atomic_state *state,
 			struct drm_dp_mst_atomic_payload *payload);
+#endif
 #if (KERNEL_VERSION(6, 7, 0) <= LINUX_VERSION_CODE)
 	void (*reset_vcpi_slots)(struct drm_dp_mst_topology_mgr *mgr,
 			struct drm_dp_mst_topology_state *mst_state,
@@ -397,6 +403,7 @@ static const struct dp_drm_mst_fw_helper_ops drm_dp_mst_fw_helper_ops = {
 /* DP MST Bridge OPs */
 
 static int dp_mst_bridge_attach(struct drm_bridge *dp_bridge,
+				struct drm_encoder *encoder,
 				enum drm_bridge_attach_flags flags)
 {
 	struct dp_mst_bridge *bridge;
@@ -770,7 +777,11 @@ static void _dp_mst_bridge_pre_enable_part2(struct dp_mst_bridge *dp_bridge)
 		return;
 	}
 
+#if (KERNEL_VERSION(6, 18, 0) <= LINUX_VERSION_CODE)
+	mst->mst_fw_cbs->update_payload_part2(&mst->mst_mgr, payload);
+#else
 	mst->mst_fw_cbs->update_payload_part2(&mst->mst_mgr, mst_state->base.state, payload);
+#endif
 #else
 	mst->mst_fw_cbs->update_payload_part2(&mst->mst_mgr);
 #endif
@@ -1312,9 +1323,9 @@ end:
 	return rc;
 }
 
-enum drm_mode_status dp_mst_connector_mode_valid(
+static enum drm_mode_status dp_mst_connector_mode_valid(
 		struct drm_connector *connector,
-		struct drm_display_mode *mode,
+		const struct drm_display_mode *mode,
 		void *display, const struct msm_resource_caps_info *avail_res)
 {
 	struct dp_display *dp_display = display;
@@ -1341,6 +1352,8 @@ enum drm_mode_status dp_mst_connector_mode_valid(
 
 	if (!dp_panel || !mst_port)
 		return MODE_ERROR;
+
+	struct drm_display_mode *mut_mode = (struct drm_display_mode *)mode;
 
 	vrefresh = drm_mode_vrefresh(mode);
 
@@ -1387,10 +1400,10 @@ enum drm_mode_status dp_mst_connector_mode_valid(
 	}
 
 validate_mode:
-	return dp_display->validate_mode(dp_display, dp_panel, mode, avail_res);
+	return dp_display->validate_mode(dp_display, dp_panel, mut_mode, avail_res);
 }
 
-int dp_mst_connector_get_mode_info(struct drm_connector *connector,
+static int dp_mst_connector_get_mode_info(struct drm_connector *connector,
 		const struct drm_display_mode *drm_mode,
 		struct msm_sub_mode *sub_mode,
 		struct msm_mode_info *mode_info,

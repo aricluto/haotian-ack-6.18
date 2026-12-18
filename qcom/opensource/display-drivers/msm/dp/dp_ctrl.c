@@ -1435,7 +1435,7 @@ static void dp_ctrl_isr(struct dp_ctrl *dp_ctrl)
 		dp_ctrl_idle_patterns_sent(ctrl);
 }
 
-void dp_ctrl_set_sim_mode(struct dp_ctrl *dp_ctrl, bool en)
+static void dp_ctrl_set_sim_mode(struct dp_ctrl *dp_ctrl, bool en)
 {
 	struct dp_ctrl_private *ctrl;
 
@@ -1447,7 +1447,7 @@ void dp_ctrl_set_sim_mode(struct dp_ctrl *dp_ctrl, bool en)
 	DP_INFO("sim_mode=%d\n", ctrl->sim_mode);
 }
 
-int dp_ctrl_setup_misr(struct dp_ctrl *dp_ctrl)
+static int dp_ctrl_setup_misr(struct dp_ctrl *dp_ctrl)
 {
 	struct dp_ctrl_private *ctrl;
 
@@ -1459,7 +1459,7 @@ int dp_ctrl_setup_misr(struct dp_ctrl *dp_ctrl)
 	return ctrl->catalog->setup_misr(ctrl->catalog);
 }
 
-int dp_ctrl_read_misr(struct dp_ctrl *dp_ctrl, struct dp_misr40_data *data)
+static int dp_ctrl_read_misr(struct dp_ctrl *dp_ctrl, struct dp_misr40_data *data)
 {
 	struct dp_ctrl_private *ctrl;
 

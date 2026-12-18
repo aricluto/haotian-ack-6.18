@@ -6,6 +6,7 @@
 
 #define pr_fmt(fmt)	"[drm:%s:%d] " fmt, __func__, __LINE__
 #include <drm/msm_drm_pp.h>
+#include <linux/vmalloc.h>
 #include "sde_kms.h"
 #include "sde_hw_rc.h"
 #include "sde_hw_catalog.h"

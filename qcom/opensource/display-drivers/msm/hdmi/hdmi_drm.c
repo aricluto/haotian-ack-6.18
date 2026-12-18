@@ -180,7 +180,7 @@ int hdmi_connector_get_modes(struct drm_connector *connector,
 }
 
 enum drm_mode_status hdmi_connector_mode_valid(struct drm_connector *connector,
-		struct drm_display_mode *mode, void *display,
+		const struct drm_display_mode *mode, void *display,
 		const struct msm_resource_caps_info *avail_res)
 {
 	int rc = 0, vrefresh;
@@ -203,6 +203,8 @@ enum drm_mode_status hdmi_connector_mode_valid(struct drm_connector *connector,
 	hdmi_disp = display;
 	hdmi_panel = sde_conn->drv_panel;
 
+	struct drm_display_mode *mut_mode = (struct drm_display_mode *)mode;
+
 	vrefresh = drm_mode_vrefresh(mode);
 
 	rc = hdmi_disp->get_available_hdmi_resources(hdmi_disp, avail_res,
@@ -224,11 +226,11 @@ enum drm_mode_status hdmi_connector_mode_valid(struct drm_connector *connector,
 			vrefresh != hdmi_panel->vrefresh))
 		return MODE_BAD;
 	else if (hdmi_panel->mode_override)
-		mode->type |= DRM_MODE_TYPE_PREFERRED;
+		mut_mode->type |= DRM_MODE_TYPE_PREFERRED;
 
 validate_mode:
 	return hdmi_disp->validate_mode(hdmi_disp, sde_conn->drv_panel,
-			mode, &avail_hdmi_res);
+			mut_mode, &avail_hdmi_res);
 }
 
 int hdmi_connector_get_mode_info(struct drm_connector *connector,
@@ -401,6 +403,7 @@ int hdmi_connector_install_properties(void *display, struct drm_connector *conn)
 }
 
 static int hdmi_bridge_attach(struct drm_bridge *hdmi_bridge,
+				struct drm_encoder *encoder,
 				enum drm_bridge_attach_flags flags)
 {
 	struct hdmi_bridge *bridge = to_hdmi_bridge(hdmi_bridge);

@@ -270,7 +270,7 @@ u32 sde_encoder_get_programmed_fetch_time(struct drm_encoder *drm_enc)
 	return is_vid ? phys->pf_time_in_us : 0;
 }
 
-ktime_t sde_encoder_event_timestamp_adjust(u32 drm_enc_id, u32 event_fps, u64 event_timestamp_hw)
+static ktime_t sde_encoder_event_timestamp_adjust(u32 drm_enc_id, u32 event_fps, u64 event_timestamp_hw)
 {
 	u64 cur_timestamp_hw, hw_diff, hw_diff_ns, event_period_ns;
 	ktime_t event_timestamp_sw, cur_time_sw;
@@ -350,7 +350,7 @@ ktime_t sde_encoder_calc_last_vsync_timestamp(struct drm_encoder *drm_enc)
 	return sde_encoder_event_timestamp_adjust(DRMID(drm_enc), fps, vsync_counter);
 }
 
-ktime_t sde_encoder_calc_last_empulse_timestamp(struct drm_encoder *drm_enc)
+static ktime_t sde_encoder_calc_last_empulse_timestamp(struct drm_encoder *drm_enc)
 {
 	struct sde_encoder_virt *sde_enc;
 	struct sde_encoder_phys *cur_master;
@@ -2300,7 +2300,7 @@ static void _sde_encoder_cesta_update(struct drm_encoder *drm_enc,
 			ctrl_cfg.req_mode, ctrl_cfg.hw_sleep_enable, sde_enc->cesta_scc_override);
 }
 
-void sde_encoder_cancel_vrr_timers(struct drm_encoder *encoder)
+static void sde_encoder_cancel_vrr_timers(struct drm_encoder *encoder)
 {
 	struct sde_encoder_virt *sde_enc;
 	struct sde_encoder_phys *phys_enc;
@@ -4658,7 +4658,7 @@ static enum sde_wb sde_encoder_get_wb(struct sde_mdss_cfg *catalog,
 	return WB_MAX;
 }
 
-void sde_encoder_hw_fence_status(struct sde_kms *sde_kms,
+static void sde_encoder_hw_fence_status(struct sde_kms *sde_kms,
 	struct drm_crtc *crtc, struct sde_hw_ctl *hw_ctl)
 {
 	u64 start_timestamp, end_timestamp;
@@ -4687,7 +4687,7 @@ void sde_encoder_hw_fence_status(struct sde_kms *sde_kms,
 	}
 }
 
-void sde_encoder_perf_uidle_status(struct sde_kms *sde_kms,
+static void sde_encoder_perf_uidle_status(struct sde_kms *sde_kms,
 	struct drm_crtc *crtc)
 {
 	struct sde_hw_uidle *uidle;
@@ -5111,7 +5111,7 @@ static void sde_encoder_wait_for_esync_vsync(struct sde_encoder_phys *phys)
 		phys->ops.control_esync_vsync_irq(phys, false, true);
 }
 
-void sde_encoder_check_prog_fetch_region(struct drm_encoder *drm_enc)
+static void sde_encoder_check_prog_fetch_region(struct drm_encoder *drm_enc)
 {
 	struct sde_encoder_virt *sde_enc = to_sde_encoder_virt(drm_enc);
 	struct msm_mode_info *mode_info = &sde_enc->mode_info;
@@ -6438,7 +6438,7 @@ bypass_srtimer:
 	}
 }
 
-void sde_encoder_phys_arp_sw_timer_frequency_stepping(struct sde_encoder_phys *phys_enc,
+static void sde_encoder_phys_arp_sw_timer_frequency_stepping(struct sde_encoder_phys *phys_enc,
 	u32 new_commit)
 {
 	struct sde_encoder_virt *sde_enc = to_sde_encoder_virt(phys_enc->parent);
@@ -6563,7 +6563,7 @@ static void sde_encoder_handle_collision_prior_EPT(struct sde_encoder_phys *phys
 
 }
 
-void sde_encoder_handle_self_refresh_video_psr(struct sde_encoder_phys *phys_enc, u32 new_commit)
+static void sde_encoder_handle_self_refresh_video_psr(struct sde_encoder_phys *phys_enc, u32 new_commit)
 {
 	struct sde_encoder_virt *sde_enc = to_sde_encoder_virt(phys_enc->parent);
 	struct sde_encoder_vrr_cfg *vrr_cfg = &phys_enc->sde_vrr_cfg;
@@ -6937,7 +6937,7 @@ static int _sde_encoder_prepare_for_kickoff_processing(struct drm_encoder *drm_e
 	return ret;
 }
 
-void _sde_encoder_delay_kickoff_processing(struct sde_encoder_virt *sde_enc)
+static void _sde_encoder_delay_kickoff_processing(struct sde_encoder_virt *sde_enc)
 {
 	ktime_t current_ts, ept_ts;
 	u32 avr_step_fps, min_fps = 0, qsync_mode, fps;

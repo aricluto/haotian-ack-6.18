@@ -10,6 +10,7 @@
 #include <linux/of.h>
 #include <linux/platform_device.h>
 #include "dsi_pll_3nm.h"
+#include "dsi_catalog.h"
 
 #define VCO_DELAY_USEC 1
 
@@ -1607,7 +1608,7 @@ static void dsi_pll_assert_pll_reset(struct dsi_pll_resource *rsc)
 	wmb();
 }
 
-void dsi_pll_3nm_trigger_resets_pre_enable(struct dsi_pll_resource *rsc)
+static void dsi_pll_3nm_trigger_resets_pre_enable(struct dsi_pll_resource *rsc)
 {
 	int i;
 
@@ -1682,7 +1683,7 @@ int dsi_pll_3nm_toggle(void *pll, bool prepare)
 	return rc;
 }
 
-int dsi_pll_3nm_program_slave(struct dsi_pll_resource *pll, bool skip_op)
+static __maybe_unused int dsi_pll_3nm_program_slave(struct dsi_pll_resource *pll, bool skip_op)
 {
 	struct dsi_pll_resource *m_pll = pll_rsc_db[DSI_PLL_0];
 	u32 pll_post_div;

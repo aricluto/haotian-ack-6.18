@@ -28,6 +28,7 @@
 #include "sde_core_irq.h"
 #include "sde_dsc_helper.h"
 #include "sde_vdc_helper.h"
+#include "sde_encoder_dce.h"
 
 #define SDE_DEBUG_DCE(e, fmt, ...) SDE_DEBUG("enc%d " fmt,\
 		(e) ? (e)->base.base.id : -1, ##__VA_ARGS__)
@@ -832,7 +833,7 @@ static void _dce_vdc_disable(struct sde_encoder_virt *sde_enc)
 	 */
 }
 
-bool _dce_dsc_is_dirty(struct sde_encoder_virt *sde_enc)
+static bool _dce_dsc_is_dirty(struct sde_encoder_virt *sde_enc)
 {
 	int i;
 
@@ -848,7 +849,7 @@ bool _dce_dsc_is_dirty(struct sde_encoder_virt *sde_enc)
 	return false;
 }
 
-bool _dce_vdc_is_dirty(struct sde_encoder_virt *sde_enc)
+static bool _dce_vdc_is_dirty(struct sde_encoder_virt *sde_enc)
 {
 	int i;
 
@@ -883,7 +884,7 @@ static void _dce_helper_flush_dsc(struct sde_encoder_virt *sde_enc)
 	}
 }
 
-void _dce_helper_flush_vdc(struct sde_encoder_virt *sde_enc)
+static void _dce_helper_flush_vdc(struct sde_encoder_virt *sde_enc)
 {
 	int i;
 	struct sde_hw_ctl *hw_ctl = NULL;
@@ -958,19 +959,15 @@ void sde_encoder_dce_disable(struct sde_encoder_virt *sde_enc)
 		_dce_vdc_disable(sde_enc);
 }
 
-int sde_encoder_dce_flush(struct sde_encoder_virt *sde_enc)
+void sde_encoder_dce_flush(struct sde_encoder_virt *sde_enc)
 {
-	int rc = 0;
-
 	if (!sde_enc)
-		return -EINVAL;
+		return;
 
 	if (_dce_dsc_is_dirty(sde_enc))
 		_dce_helper_flush_dsc(sde_enc);
 	else if (_dce_vdc_is_dirty(sde_enc))
 		_dce_helper_flush_vdc(sde_enc);
-
-	return rc;
 }
 
 int sde_encoder_dce_setup(struct sde_encoder_virt *sde_enc,
