@@ -19,7 +19,7 @@ qcom_reset_runtime_get(struct qcom_reset_controller *rst)
 {
 	int ret;
 
-	if (pm_runtime_enabled(rst->dev)) {
+	if (rst->dev && pm_runtime_enabled(rst->dev)) {
 		ret = pm_runtime_resume_and_get(rst->dev);
 		if (ret < 0) {
 			WARN(1, "ret=%d\n", ret);
@@ -35,7 +35,7 @@ qcom_reset_runtime_put(struct qcom_reset_controller *rst)
 {
 	int ret;
 
-	if (pm_runtime_enabled(rst->dev)) {
+	if (rst->dev && pm_runtime_enabled(rst->dev)) {
 		ret = pm_runtime_put_sync(rst->dev);
 		if (ret < 0)
 			WARN(1, "ret=%d\n", ret);

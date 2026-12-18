@@ -448,6 +448,7 @@ int qcom_cc_really_probe(struct device *dev,
 	reset->rcdev.nr_resets = desc->num_resets;
 	reset->regmap = regmap;
 	reset->reset_map = desc->resets;
+	reset->dev = dev;
 
 	ret = devm_reset_controller_register(dev, &reset->rcdev);
 	if (ret)
