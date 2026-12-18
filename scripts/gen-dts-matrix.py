@@ -673,8 +673,7 @@ def write_golden_doc(kver, out_dir, cat_map, compat):
             covered += 1
             covered_by_phase[phase] = covered_by_phase.get(phase, 0) + 1
         phase_counts[phase] = phase_counts.get(phase, 0) + 1
-        rows.append((idx, fn, "是" if has else "否", phase,
-                     ", ".join(aliases)))
+        rows.append((idx, fn, "是" if has else "否", phase, aliases))
 
     L = []
     L.append("# haotian 6.6.163 金标准一阶段模块清单 vs ACK %s" % kver)
