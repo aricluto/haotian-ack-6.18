@@ -4,6 +4,7 @@
  */
 
 #include "phy-qcom-ufs-qmp-v4-sun.h"
+#include <ufs/unipro.h>
 
 #define UFS_PHY_NAME "ufs_phy_qmp_v4_sun"
 
@@ -119,7 +120,12 @@ int ufs_qcom_phy_qmp_v4_set_mode(struct phy *generic_phy,
 	if (mode > 0)
 		phy_common->mode = mode;
 
-	phy_common->submode = submode;
+	if (submode == UFS_HS_G5)
+		phy_common->submode = UFS_QCOM_PHY_SUBMODE_G5;
+	else if (submode == UFS_HS_G4)
+		phy_common->submode = UFS_QCOM_PHY_SUBMODE_G4;
+	else
+		phy_common->submode = submode;
 
 	return 0;
 }

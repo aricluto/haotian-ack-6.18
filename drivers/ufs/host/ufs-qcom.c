@@ -1579,6 +1579,15 @@ static int ufs_qcom_init(struct ufs_hba *hba)
 	if (err)
 		goto out_variant_clear;
 
+	if (host->generic_phy) {
+		err = phy_init(host->generic_phy);
+		if (err) {
+			dev_err(dev, "%s: phy init failed, err = %d\n",
+				__func__, err);
+			goto out_variant_clear;
+		}
+	}
+
 	ufs_qcom_setup_clocks(hba, true, POST_CHANGE);
 
 	ufs_qcom_get_default_testbus_cfg(host);
