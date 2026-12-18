@@ -1,2 +1,6 @@
 # Packed 6.18 images and module staging are build artifacts (never commit).
 /out-images-618/
+
+# Phase 3 OOT module clones / build staging (never commit).
+/sm8750-modules/
+/out-oot-618/
