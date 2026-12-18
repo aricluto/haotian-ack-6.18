@@ -2459,6 +2459,7 @@ static void qcom_scm_shutdown(struct platform_device *pdev)
 
 static const struct of_device_id qcom_scm_dt_match[] = {
 	{ .compatible = "qcom,scm" },
+	{ .compatible = "qcom,scm-v1.1" },
 
 	/* Legacy entries kept for backwards compatibility */
 	{ .compatible = "qcom,scm-apq8064" },
