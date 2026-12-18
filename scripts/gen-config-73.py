@@ -104,7 +104,8 @@ def is_forbidden_soc_symbol(sym):
     if any(t in UNRELATED_SOC_TOKENS for t in toks):
         return True
     for t in toks:
-        if re.match(r"^(SUN\d|IPQ\d|QCS\d)", t):
+        if re.match(r"^(SUN\d|IPQ\d|QCS\d|QCM\d|QDU\d|SDM\d|SDX\d|"
+                    r"SM\d|SC\d|SA\d|APQ\d|MSM\d|MDM\d|TEGRA\d)", t):
             return True
     return False
 
