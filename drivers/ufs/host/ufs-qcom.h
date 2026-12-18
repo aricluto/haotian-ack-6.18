@@ -348,6 +348,9 @@ struct ufs_qcom_host {
 	u32 phy_gear;
 
 	bool esi_enabled;
+	void __iomem *mcq_sqd_base;
+	void __iomem *mcq_vs_base;
+	resource_size_t mcq_sqd_offset;
 
 	u32 saved_tx_eq_g1_setting;
 };

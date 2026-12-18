@@ -33,6 +33,7 @@
 #define MCQ_SQATTR_OFFSET(c) \
 	((((c) >> 16) & MCQ_QCFGPTR_MASK) * MCQ_QCFGPTR_UNIT)
 #define MCQ_QCFG_SIZE	0x40
+#define UFS_MEM_CQIS_VS_OFFSET	0x8
 
 /* De-emphasis for gear-5 */
 #define DEEMPHASIS_3_5_dB	0x04
@@ -2012,8 +2013,15 @@ static int ufs_qcom_dump_regs(struct ufs_hba *hba, size_t offset, size_t len,
 
 static void ufs_qcom_dump_mcq_hci_regs(struct ufs_hba *hba)
 {
+	struct ufs_qcom_host *host = ufshcd_get_variant(hba);
 	struct ufshcd_mcq_opr_info_t *opr = &hba->mcq_opr[0];
-	void __iomem *mcq_vs_base = hba->mcq_base + UFS_MEM_VS_BASE;
+	void __iomem *mcq_vs_base = host->mcq_vs_base ?
+		host->mcq_vs_base : (hba->mcq_base + UFS_MEM_VS_BASE);
+	size_t mcq_size = host->mcq_vs_base ?
+		(size_t)hba->nr_hw_queues * MCQ_QCFG_SIZE : 0x800;
+	size_t hci0_len = min_t(size_t, 256 * 4, mcq_size);
+	size_t hci1_len = mcq_size > 0x400 ? min_t(size_t, 256 * 4, mcq_size - 0x400) : 0;
+	size_t vs_len = host->mcq_vs_base ? 0x10 : 5 * 4;
 
 	struct dump_info {
 		void __iomem *base;
@@ -2023,9 +2031,9 @@ static void ufs_qcom_dump_mcq_hci_regs(struct ufs_hba *hba)
 	};
 
 	struct dump_info mcq_dumps[] = {
-		{hba->mcq_base, 0x0, 256 * 4, "MCQ HCI-0 "},
-		{hba->mcq_base, 0x400, 256 * 4, "MCQ HCI-1 "},
-		{mcq_vs_base, 0x0, 5 * 4, "MCQ VS-0 "},
+		{hba->mcq_base, 0x0, hci0_len, "MCQ HCI-0 "},
+		{hba->mcq_base, 0x400, hci1_len, "MCQ HCI-1 "},
+		{mcq_vs_base, 0x0, vs_len, "MCQ VS-0 "},
 		{opr->base, 0x0, 256 * 4, "MCQ SQD-0 "},
 		{opr->base, 0x400, 256 * 4, "MCQ SQD-1 "},
 		{opr->base, 0x800, 256 * 4, "MCQ SQD-2 "},
@@ -2038,6 +2046,8 @@ static void ufs_qcom_dump_mcq_hci_regs(struct ufs_hba *hba)
 	};
 
 	for (int i = 0; i < ARRAY_SIZE(mcq_dumps); i++) {
+		if (!mcq_dumps[i].len)
+			continue;
 		ufs_qcom_dump_regs(hba, mcq_dumps[i].offset, mcq_dumps[i].len,
 				   mcq_dumps[i].prefix, mcq_dumps[i].base);
 		cond_resched();
@@ -2163,30 +2173,75 @@ static void ufs_qcom_config_scaling_param(struct ufs_hba *hba,
 static int ufs_qcom_mcq_config_resource(struct ufs_hba *hba)
 {
 	struct platform_device *pdev = to_platform_device(hba->dev);
-	struct resource *res;
+	struct ufs_qcom_host *host = ufshcd_get_variant(hba);
+	struct resource *res, *res_mem, *res_sqd, *res_vs;
+	resource_size_t mcq_start, mcq_size;
 
 	/* Map the MCQ configuration region */
 	res = platform_get_resource_byname(pdev, IORESOURCE_MEM, "mcq");
-	if (!res) {
+	if (res) {
+		hba->mcq_base = devm_ioremap_resource(hba->dev, res);
+		if (IS_ERR(hba->mcq_base)) {
+			dev_err(hba->dev, "Failed to map MCQ region: %ld\n",
+				PTR_ERR(hba->mcq_base));
+			return PTR_ERR(hba->mcq_base);
+		}
+		return 0;
+	}
+
+	/* Fall back to Qualcomm split DT resources (ufs_mem, mcq_sqd, mcq_vs) */
+	res_mem = platform_get_resource_byname(pdev, IORESOURCE_MEM, "ufs_mem");
+	if (!res_mem)
+		res_mem = platform_get_resource(pdev, IORESOURCE_MEM, 0);
+	res_sqd = platform_get_resource_byname(pdev, IORESOURCE_MEM, "mcq_sqd");
+	res_vs = platform_get_resource_byname(pdev, IORESOURCE_MEM, "mcq_vs");
+	if (!res_mem || !res_sqd || !res_vs) {
 		dev_err(hba->dev, "MCQ resource not found in device tree\n");
 		return -ENODEV;
 	}
 
-	hba->mcq_base = devm_ioremap_resource(hba->dev, res);
-	if (IS_ERR(hba->mcq_base)) {
-		dev_err(hba->dev, "Failed to map MCQ region: %ld\n",
-			PTR_ERR(hba->mcq_base));
-		return PTR_ERR(hba->mcq_base);
+	host->mcq_sqd_base = devm_ioremap_resource(hba->dev, res_sqd);
+	if (IS_ERR(host->mcq_sqd_base)) {
+		int err = PTR_ERR(host->mcq_sqd_base);
+
+		host->mcq_sqd_base = NULL;
+		return err;
 	}
+
+	host->mcq_vs_base = devm_ioremap_resource(hba->dev, res_vs);
+	if (IS_ERR(host->mcq_vs_base)) {
+		int err = PTR_ERR(host->mcq_vs_base);
+
+		host->mcq_vs_base = NULL;
+		return err;
+	}
+
+	host->mcq_sqd_offset = res_sqd->start - res_mem->start;
+	mcq_start = res_mem->start + MCQ_SQATTR_OFFSET(hba->mcq_capabilities);
+	mcq_size = (resource_size_t)hba->nr_hw_queues * MCQ_QCFG_SIZE;
+	hba->mcq_base = devm_ioremap(hba->dev, mcq_start, mcq_size);
+	if (!hba->mcq_base)
+		return -ENOMEM;
 
 	return 0;
 }
 
 static int ufs_qcom_op_runtime_config(struct ufs_hba *hba)
 {
+	struct ufs_qcom_host *host = ufshcd_get_variant(hba);
 	struct ufshcd_mcq_opr_info_t *opr;
 	int i;
 	u32 doorbell_offsets[OPR_MAX];
+
+	if (host->mcq_sqd_base) {
+		for (i = 0; i < OPR_MAX; i++) {
+			opr = &hba->mcq_opr[i];
+			opr->offset = host->mcq_sqd_offset + 0x40 * i;
+			opr->stride = UFS_QCOM_MCQ_STRIDE;
+			opr->base = host->mcq_sqd_base + 0x40 * i;
+		}
+		return 0;
+	}
 
 	/*
 	 * Configure doorbell address offsets in MCQ configuration registers.
@@ -2236,8 +2291,13 @@ static int ufs_qcom_get_hba_mac(struct ufs_hba *hba)
 static int ufs_qcom_get_outstanding_cqs(struct ufs_hba *hba,
 					unsigned long *ocqs)
 {
-	/* Read from MCQ vendor-specific register in MCQ region */
-	*ocqs = readl(hba->mcq_base + UFS_MEM_CQIS_VS);
+	struct ufs_qcom_host *host = ufshcd_get_variant(hba);
+
+	/* Read from MCQ vendor-specific register */
+	if (host->mcq_vs_base)
+		*ocqs = readl(host->mcq_vs_base + UFS_MEM_CQIS_VS_OFFSET);
+	else
+		*ocqs = readl(hba->mcq_base + UFS_MEM_CQIS_VS);
 
 	return 0;
 }
