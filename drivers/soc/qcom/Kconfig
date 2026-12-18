@@ -525,6 +525,13 @@ config QCOM_WCD_USBSS_I2C
 	help
 	  Support for the WCD939X USBSS IC switch chip controlled via I2C.
 
+
+config GH_TLMM_VM_MEM_ACCESS
+	tristate "Gunyah TLMM VM memory access driver"
+	depends on GH_RM_DRV
+	help
+	  Gunyah TLMM VM memory access driver.
+
 source "drivers/soc/qcom/mem_buf/Kconfig"
 source "drivers/soc/qcom/memshare/Kconfig"
 source "drivers/soc/qcom/dcvs/Kconfig"

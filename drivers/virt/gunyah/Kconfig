@@ -66,3 +66,78 @@ config GUNYAH_QCOM_TRUSTED_VM
 	  firmware.
 
 	  Say Y/M here if unsure and you want to support QTVMs.
+
+config GH_ARM64_DRV
+	tristate "Gunyah arm64 support"
+	depends on ARM64
+	help
+	  ARM64 specific support required by Gunyah virtualization drivers.
+
+config GH_CTRL
+	tristate "Create Gunyah entries under /sys/hypervisor"
+	depends on GUNYAH
+	help
+	  Create entries under /sys/hypervisor for the Gunyah hypervisor and
+	  control hypervisor debug features.
+
+config GH_DBL
+	tristate "Gunyah Doorbell driver"
+	depends on GUNYAH
+	help
+	  Gunyah inter-VM doorbell communication driver.
+
+config GH_MSGQ
+	tristate "Gunyah Message Queue driver"
+	depends on GUNYAH
+	help
+	  Gunyah inter-VM message queue driver.
+
+config GH_RM_DRV
+	tristate "Gunyah Resource Manager driver"
+	depends on GUNYAH
+	help
+	  Vendor Gunyah Resource Manager client driver used to communicate
+	  with the Resource Manager VM.
+
+config GH_IRQ_LEND
+	tristate "Gunyah IRQ Lending Framework"
+	depends on GH_RM_DRV
+	help
+	  Gunyah IRQ sharing/lending framework.
+
+config GH_MEM_NOTIFIER
+	tristate "Gunyah Memory Resource Notification Framework"
+	depends on GH_RM_DRV
+	help
+	  Gunyah memory resource notification framework.
+
+config GH_SECURE_VM_LOADER
+	tristate "Gunyah Secure Virtual Machine Loader Driver"
+	depends on GUNYAH
+	select QCOM_MDT_LOADER
+	help
+	  Loader for Qcom authenticated secure guest VMs.
+
+config GH_PROXY_SCHED
+	tristate "PROXY Scheduling for Secondary VMs"
+	depends on GUNYAH
+	help
+	  Gunyah proxy scheduling support for secondary VMs.
+
+config GH_PANIC_NOTIFIER
+	tristate "Notify other VM to do error handle when Primary VM panic"
+	depends on GH_RM_DRV
+	help
+	  Notify secondary VMs on primary VM panic through a doorbell object.
+
+config GH_RES_REQUEST
+	tristate "Gunyah resource request support"
+	depends on GH_MSGQ && GH_RM_DRV
+	help
+	  Resource request framework between primary and secondary VMs.
+
+config GH_GUEST_POPS
+	tristate "Gunyah Guest Power-Operations driver"
+	depends on GH_RM_DRV
+	help
+	  Guest VM power operations coordination driver.
