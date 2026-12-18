@@ -25,6 +25,10 @@
 #include <linux/remoteproc/qcom_rproc.h>
 #endif
 #include <linux/remoteproc.h>
+#if (KERNEL_VERSION(6, 1, 25) <= LINUX_VERSION_CODE)
+/* exported by qcom_q6v5_pas (not in public remoteproc header) */
+int rproc_set_state(struct rproc *rproc, bool state);
+#endif
 #include <linux/platform_device.h>
 
 #include "hw_fence_drv_priv.h"
@@ -1194,7 +1198,7 @@ int hw_fence_utils_alloc_mem(struct hw_fence_driver_data *drv_data)
 	return ret;
 }
 
-char *_get_mem_reserve_type(enum hw_fence_mem_reserve type)
+static char *_get_mem_reserve_type(enum hw_fence_mem_reserve type)
 {
 	switch (type) {
 	case HW_FENCE_MEM_RESERVE_CTRL_QUEUE:
