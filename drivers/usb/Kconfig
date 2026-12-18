@@ -146,6 +146,8 @@ if USB
 source "drivers/usb/serial/Kconfig"
 
 source "drivers/usb/misc/Kconfig"
+source "drivers/usb/repeater/Kconfig"
+source "drivers/usb/redriver/Kconfig"
 
 source "drivers/usb/atm/Kconfig"
 

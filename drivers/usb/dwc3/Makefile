@@ -58,3 +58,9 @@ obj-$(CONFIG_USB_DWC3_XILINX)		+= dwc3-xilinx.o
 obj-$(CONFIG_USB_DWC3_OCTEON)		+= dwc3-octeon.o
 obj-$(CONFIG_USB_DWC3_RTK)		+= dwc3-rtk.o
 obj-$(CONFIG_USB_DWC3_GENERIC_PLAT)	+= dwc3-generic-plat.o
+CFLAGS_dwc3-msm-core.o			:= -I$(srctree)/drivers/usb/host
+obj-$(CONFIG_USB_DWC3_MSM)		+= dwc3-msm.o
+dwc3-msm-y				:= dwc3-msm-core.o debug_ipc.o
+ifneq ($(CONFIG_ARM64),)
+dwc3-msm-y				+= dwc3-msm-ops.o
+endif
