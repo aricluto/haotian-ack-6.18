@@ -57,6 +57,12 @@ ALLOWED_DIAGNOSTIC_DELTAS = {
 ALLOWED_ADDED_Y = {
     "CONFIG_QCOM_TZMEM_MODE_SHMBRIDGE":
         "SM8750 TZ requires SHM Bridge for ICE wrapped-key/SCM buffers",
+    "CONFIG_DRM_DISPLAY_DP_HELPER":
+        "bool sub-option only composes =m drm_display_helper.ko (DP helpers)",
+    "CONFIG_DRM_DISPLAY_HDCP_HELPER":
+        "bool sub-option only composes =m drm_display_helper.ko (HDCP helpers)",
+    "CONFIG_DRM_DISPLAY_DSC_HELPER":
+        "bool sub-option only composes =m drm_display_helper.ko (DSC helpers)",
 }
 
 # Symbols that must be =y after bring-up config generation.
