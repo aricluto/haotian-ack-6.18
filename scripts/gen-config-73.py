@@ -51,6 +51,14 @@ ALLOWED_DIAGNOSTIC_DELTAS = {
     "CONFIG_SECTION_MISMATCH_WARN_ONLY": ({"y"}, "build-time switch: modpost section mismatch warning only"),
 }
 
+# Non-GKI vendor-enabling =y symbols explicitly permitted in the device
+# fragment (newly added relative to pristine gki_defconfig, never disabling
+# any native GKI =y decision).  Each entry must carry a justification.
+ALLOWED_ADDED_Y = {
+    "CONFIG_QCOM_TZMEM_MODE_SHMBRIDGE":
+        "SM8750 TZ requires SHM Bridge for ICE wrapped-key/SCM buffers",
+}
+
 # Symbols that must be =y after bring-up config generation.
 REQUIRED_ON = [
     "CONFIG_ARCH_QCOM",
@@ -156,10 +164,12 @@ def main():
     # 0. sanity: fragment policy checks
     dev_text = open(frag_device).read()
     bad_y = [l for l in dev_text.splitlines()
-             if CFG_RE.match(l) and l.endswith("=y")]
+             if CFG_RE.match(l) and l.endswith("=y")
+             and ("CONFIG_" + l.split("CONFIG_", 1)[1].split("=", 1)[0])
+                 not in ALLOWED_ADDED_Y]
     if bad_y:
-        raise SystemExit("%s must not set any symbol =y: %r" %
-                         (frag_name, bad_y[:5]))
+        raise SystemExit("%s must not set any symbol =y (except documented "
+                         "ALLOWED_ADDED_Y): %r" % (frag_name, bad_y[:5]))
     for sym in REQUIRED_DISABLES[args.kernel]:
         if ("# CONFIG_%s is not set" % sym) not in dev_text:
             raise SystemExit("%s missing explicit disable: %s" %
@@ -239,7 +249,11 @@ def main():
     emit("-- newly added =y symbols vs native (must be build-only): %d --" %
          len(added_y))
     for sym in added_y:
-        emit("  added =y: %s (base=%s)" % (sym, ref.get(sym, "<unset>")))
+        if sym in ALLOWED_ADDED_Y:
+            emit("  allowed added =y: %s (base=%s) (%s)" %
+                 (sym, ref.get(sym, "<unset>"), ALLOWED_ADDED_Y[sym]))
+        else:
+            emit("  added =y: %s (base=%s)" % (sym, ref.get(sym, "<unset>")))
 
     emit("")
     emit("-- required invariants --")
