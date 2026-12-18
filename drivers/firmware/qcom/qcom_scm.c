@@ -17,6 +17,7 @@
 #include <linux/firmware/qcom/qcom_scm.h>
 #include <soc/qcom/qcom_scm_vendor.h>
 #include <linux/firmware/qcom/qcom_tzmem.h>
+#include <linux/idr.h>
 #include <linux/init.h>
 #include <linux/interconnect.h>
 #include <linux/interrupt.h>
@@ -68,7 +69,8 @@ struct qcom_scm {
 	struct clk *iface_clk;
 	struct clk *bus_clk;
 	struct icc_path *path;
-	struct completion waitq_comp;
+	struct idr waitq_idr;
+	spinlock_t waitq_idr_lock;
 	struct reset_controller_dev reset;
 
 	/* control access to the interconnect path */
@@ -137,6 +139,7 @@ static const u8 qcom_scm_cpu_warm_bits[QCOM_SCM_BOOT_MAX_CPUS] = {
 };
 
 #define QCOM_SMC_WAITQ_FLAG_WAKE_ONE	BIT(0)
+#define QCOM_SMC_WAITQ_FLAG_WAKE_ALL	BIT(1)
 
 #define QCOM_DLOAD_MASK		GENMASK(5, 4)
 #define QCOM_DLOAD_NODUMP	0
@@ -2532,42 +2535,72 @@ bool qcom_scm_is_available(void)
 }
 EXPORT_SYMBOL_GPL(qcom_scm_is_available);
 
-static int qcom_scm_assert_valid_wq_ctx(u32 wq_ctx)
+static struct completion *qcom_scm_lookup_wq(struct qcom_scm *scm, u32 wq_ctx)
 {
-	/* FW currently only supports a single wq_ctx (zero).
-	 * TODO: Update this logic to include dynamic allocation and lookup of
-	 * completion structs when FW supports more wq_ctx values.
-	 */
-	if (wq_ctx != 0) {
-		dev_err(__scm->dev, "Firmware unexpectedly passed non-zero wq_ctx\n");
-		return -EINVAL;
+	struct completion *wq;
+	unsigned long flags;
+	int err;
+
+	spin_lock_irqsave(&scm->waitq_idr_lock, flags);
+	wq = idr_find(&scm->waitq_idr, wq_ctx);
+	if (wq)
+		goto out;
+
+	wq = devm_kzalloc(scm->dev, sizeof(*wq), GFP_ATOMIC);
+	if (!wq) {
+		wq = ERR_PTR(-ENOMEM);
+		goto out;
 	}
 
-	return 0;
+	init_completion(wq);
+
+	err = idr_alloc_u32(&scm->waitq_idr, wq, &wq_ctx, wq_ctx, GFP_ATOMIC);
+	if (err < 0) {
+		devm_kfree(scm->dev, wq);
+		wq = ERR_PTR(err);
+	}
+
+out:
+	spin_unlock_irqrestore(&scm->waitq_idr_lock, flags);
+	return wq;
 }
 
 int qcom_scm_wait_for_wq_completion(u32 wq_ctx)
 {
-	int ret;
+	struct completion *wq;
 
-	ret = qcom_scm_assert_valid_wq_ctx(wq_ctx);
-	if (ret)
-		return ret;
+	if (!__scm)
+		return -EPROBE_DEFER;
 
-	wait_for_completion(&__scm->waitq_comp);
+	wq = qcom_scm_lookup_wq(__scm, wq_ctx);
+	if (IS_ERR(wq))
+		return PTR_ERR(wq);
 
+	wait_for_completion(wq);
 	return 0;
 }
 
-static int qcom_scm_waitq_wakeup(unsigned int wq_ctx)
+int qcom_scm_waitq_wakeup(unsigned int wq_ctx, u32 flags)
 {
-	int ret;
+	struct completion *wq;
 
-	ret = qcom_scm_assert_valid_wq_ctx(wq_ctx);
-	if (ret)
-		return ret;
+	if (!__scm)
+		return -EPROBE_DEFER;
 
-	complete(&__scm->waitq_comp);
+	wq = qcom_scm_lookup_wq(__scm, wq_ctx);
+	if (IS_ERR(wq))
+		return PTR_ERR(wq);
+
+	if (flags == QCOM_SMC_WAITQ_FLAG_WAKE_ONE) {
+		complete(wq);
+	} else if (flags == QCOM_SMC_WAITQ_FLAG_WAKE_ALL) {
+		complete_all(wq);
+		reinit_completion(wq);
+	} else {
+		dev_err(__scm->dev, "Invalid flags received for wq_ctx %u: %u\n",
+			wq_ctx, flags);
+		return -EINVAL;
+	}
 
 	return 0;
 }
@@ -2585,12 +2618,7 @@ static irqreturn_t qcom_scm_irq_handler(int irq, void *data)
 			goto out;
 		}
 
-		if (flags != QCOM_SMC_WAITQ_FLAG_WAKE_ONE) {
-			dev_err(scm->dev, "Invalid flags received for wq_ctx: %u\n", flags);
-			goto out;
-		}
-
-		ret = qcom_scm_waitq_wakeup(wq_ctx);
+		ret = qcom_scm_waitq_wakeup(wq_ctx, flags);
 		if (ret)
 			goto out;
 	} while (more_pending);
@@ -2653,7 +2681,8 @@ static int qcom_scm_probe(struct platform_device *pdev)
 	if (ret < 0)
 		return ret;
 
-	init_completion(&scm->waitq_comp);
+	idr_init(&scm->waitq_idr);
+	spin_lock_init(&scm->waitq_idr_lock);
 	mutex_init(&scm->scm_bw_lock);
 
 	scm->path = devm_of_icc_get(&pdev->dev, NULL);
