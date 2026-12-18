@@ -361,6 +361,12 @@ static const struct fixed_dev_type fixed_domain_data = {
 };
 
 static const struct of_device_id fixed_of_match[] = {
+#ifdef QTI_FIXED_REGULATOR
+	{
+		.compatible = "qti-regulator-fixed",
+		.data = &fixed_voltage_data,
+	},
+#endif
 	{
 		.compatible = "regulator-fixed",
 		.data = &fixed_voltage_data,
@@ -382,7 +388,11 @@ MODULE_DEVICE_TABLE(of, fixed_of_match);
 static struct platform_driver regulator_fixed_voltage_driver = {
 	.probe		= reg_fixed_voltage_probe,
 	.driver		= {
+#ifdef QTI_FIXED_REGULATOR
+		.name		= "qti-reg-fixed-voltage",
+#else
 		.name		= "reg-fixed-voltage",
+#endif
 		.probe_type	= PROBE_PREFER_ASYNCHRONOUS,
 		.of_match_table = of_match_ptr(fixed_of_match),
 	},
