@@ -13,6 +13,8 @@ struct qcom_reset_map;
 struct regmap;
 struct freq_tbl;
 struct clk_hw;
+struct clk_ops;
+struct icc_path;
 
 #define PLL_LOCK_COUNT_SHIFT	8
 #define PLL_LOCK_COUNT_MASK	0x3f
@@ -54,6 +56,27 @@ struct clk_dummy {
 	unsigned long rrate;
 };
 
+struct crm_regs {
+	u32 cfg_rcgr;
+	u32 l_val;
+	u32 curr_perf;
+};
+
+struct crm_offsets {
+	u32 vcd;
+	u32 level;
+};
+
+struct clk_crm {
+	const char *name;
+	struct regmap *regmap_crmc;
+	const struct device *dev;
+	struct crm_regs regs;
+	struct crm_offsets offsets;
+	bool initialized;
+	u8 num_perf_ol;
+};
+
 struct qcom_cc_desc {
 	const struct regmap_config *config;
 	struct clk_regmap **clks;
@@ -68,6 +91,7 @@ struct qcom_cc_desc {
 	size_t num_clk_hws;
 	struct clk_vdd_class **clk_regulators;
 	size_t num_clk_regulators;
+	struct icc_path *path;
 	const struct qcom_icc_hws_data *icc_hws;
 	size_t num_icc_hws;
 	unsigned int icc_first_node_id;
@@ -91,6 +115,7 @@ extern const struct freq_tbl *qcom_find_freq_floor(const struct freq_tbl *f,
 						   unsigned long rate);
 extern const struct freq_multi_tbl *qcom_find_freq_multi(const struct freq_multi_tbl *f,
 							 unsigned long rate);
+int qcom_find_crm_freq_index(const struct freq_tbl *f, unsigned long rate);
 extern void
 qcom_pll_set_fsm_mode(struct regmap *m, u32 reg, u8 bias_count, u8 lock_count);
 extern int qcom_find_src_index(struct clk_hw *hw, const struct parent_map *map,
@@ -111,7 +136,14 @@ extern int qcom_cc_probe(struct platform_device *pdev,
 			 const struct qcom_cc_desc *desc);
 extern int qcom_cc_probe_by_index(struct platform_device *pdev, int index,
 				  const struct qcom_cc_desc *desc);
+extern const struct clk_ops clk_dummy_ops;
 void qcom_cc_sync_state(struct device *dev, const struct qcom_cc_desc *desc);
+
+int qcom_cc_runtime_init(struct platform_device *pdev,
+			 struct qcom_cc_desc *desc);
+int qcom_cc_runtime_suspend(struct device *dev);
+int qcom_cc_runtime_resume(struct device *dev);
+int qcom_clk_crm_init(struct device *dev, struct clk_crm *crm);
 
 static inline const char *qcom_clk_hw_get_name(const struct clk_hw *hw)
 {

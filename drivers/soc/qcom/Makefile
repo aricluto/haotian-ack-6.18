@@ -45,3 +45,4 @@ obj-$(CONFIG_QCOM_EUD) += eud.o
 obj-$(CONFIG_QTI_PMIC_GLINK) += qti_pmic_glink.o
 obj-$(CONFIG_QTI_PMIC_GLINK_DEBUG) += pmic-glink-debug.o
 obj-$(CONFIG_QTI_PMIC_PON_LOG) += pmic-pon-log.o
+obj-$(CONFIG_QCOM_PANEL_EVENT_NOTIFIER) += panel_event_notifier.o

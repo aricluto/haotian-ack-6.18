@@ -332,6 +332,16 @@ config QTI_PMIC_PON_LOG
 	help
 	  Parses PMIC power-on, power-off and fault information from SDAM.
 
+config QCOM_PANEL_EVENT_NOTIFIER
+	tristate "panel event notifier"
+	depends on DRM
+	help
+	  Enabling this option adds panel event notifier driver.
+	  This driver is responsible for notifying clients interested in display
+	  panel events such as panel on, panel off, fps change etc. clients
+	  can use these notifications for power saving or align its operations
+	  with display panel power state.
+
 config QCOM_PBS
 	tristate "PBS trigger support for Qualcomm Technologies, Inc. PMICS"
 	depends on SPMI
