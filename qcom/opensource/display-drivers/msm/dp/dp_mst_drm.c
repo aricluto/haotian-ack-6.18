@@ -1139,6 +1139,7 @@ int dp_mst_drm_bridge_init(void *data, struct drm_encoder *encoder)
 	}
 
 	dev = display->drm_dev;
+	kref_init(&bridge->base.refcount);
 	bridge->display = display;
 	bridge->base.funcs = &dp_mst_bridge_ops;
 	bridge->base.encoder = encoder;

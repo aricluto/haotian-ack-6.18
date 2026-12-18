@@ -682,6 +682,7 @@ int dp_drm_bridge_init(void *data, struct drm_encoder *encoder,
 		goto error;
 	}
 
+	kref_init(&bridge->base.refcount);
 	dev = display->drm_dev;
 	bridge->display = display;
 	bridge->base.funcs = &dp_bridge_ops;

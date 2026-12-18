@@ -1517,6 +1517,7 @@ struct dsi_bridge *dsi_drm_bridge_init(struct dsi_display *display,
 		goto error;
 	}
 
+	kref_init(&bridge->base.refcount);
 	bridge->display = display;
 	bridge->base.funcs = &dsi_bridge_ops;
 	bridge->base.encoder = encoder;

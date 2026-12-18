@@ -663,6 +663,7 @@ int hdmi_drm_bridge_init(void *data, struct drm_encoder *encoder,
 		goto error;
 	}
 
+	kref_init(&bridge->base.refcount);
 	dev = display->drm_dev;
 	bridge->display = display;
 	bridge->base.funcs = &hdmi_bridge_ops;
