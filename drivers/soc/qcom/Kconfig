@@ -311,6 +311,27 @@ config QCOM_EUD
 	  The EUD (Embedded USB Debugger) is a mini-USB hub implemented
 	  on chip to support the USB-based debug and trace capabilities.
 
+config QTI_PMIC_GLINK
+	tristate "Enable support for PMIC GLINK"
+	depends on RPMSG
+	select QCOM_RPROC_COMMON
+	select QCOM_PDR_HELPERS
+	help
+	  The PMIC Glink driver provides the interface for clients to
+	  communicate over GLink for sending and receiving data to charger
+	  firmware that runs on a remote subsystem.
+
+config QTI_PMIC_GLINK_DEBUG
+	tristate "QTI PMIC Glink Debug Device"
+	depends on QTI_PMIC_GLINK
+	help
+	  Provides interface to read/write PMIC registers over PMIC Glink.
+
+config QTI_PMIC_PON_LOG
+	tristate "PMIC PON log parser driver"
+	help
+	  Parses PMIC power-on, power-off and fault information from SDAM.
+
 config QCOM_PBS
 	tristate "PBS trigger support for Qualcomm Technologies, Inc. PMICS"
 	depends on SPMI

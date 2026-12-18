@@ -42,3 +42,6 @@ obj-$(CONFIG_QCOM_INLINE_CRYPTO_ENGINE)	+= qcom_ice.o
 obj-$(CONFIG_QCOM_PBS) +=	qcom-pbs.o
 obj-$(CONFIG_QCOM_UBWC_CONFIG) += ubwc_config.o
 obj-$(CONFIG_QCOM_EUD) += eud.o
+obj-$(CONFIG_QTI_PMIC_GLINK) += qti_pmic_glink.o
+obj-$(CONFIG_QTI_PMIC_GLINK_DEBUG) += pmic-glink-debug.o
+obj-$(CONFIG_QTI_PMIC_PON_LOG) += pmic-pon-log.o
