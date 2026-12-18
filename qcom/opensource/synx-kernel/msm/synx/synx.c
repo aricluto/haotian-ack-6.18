@@ -330,7 +330,7 @@ fail:
 	return rc;
 }
 
-int synx_native_signal_core(struct synx_coredata *synx_obj,
+static int synx_native_signal_core(struct synx_coredata *synx_obj,
 	u32 status,
 	bool cb_signal,
 	u64 ext_sync_id)
@@ -510,7 +510,7 @@ int synx_native_signal_fence(struct synx_coredata *synx_obj,
 	return rc;
 }
 
-int synx_native_signal_merged_fence(struct synx_coredata *synx_obj, u32 status)
+static int synx_native_signal_merged_fence(struct synx_coredata *synx_obj, u32 status)
 {
 	int rc = SYNX_SUCCESS;
 	unsigned long flags;
@@ -548,7 +548,7 @@ fail:
 	return rc;
 }
 
-u32 synx_get_child_status(struct synx_coredata *synx_obj)
+static u32 synx_get_child_status(struct synx_coredata *synx_obj)
 {
 	u32 h_child = 0, i = 0;
 	u32 status = SYNX_DMA_FENCE_STATE_MAX - 1, child_status = SYNX_STATE_ACTIVE;
@@ -597,7 +597,7 @@ bail:
 	return status;
 }
 
-u32 synx_custom_get_status(struct synx_coredata *synx_obj, u32 status)
+static u32 synx_custom_get_status(struct synx_coredata *synx_obj, u32 status)
 {
 	u32 custom_status = status;
 	u32 parent_global_status =
@@ -896,7 +896,7 @@ static int synx_match_payload(struct synx_kernel_payload *cb_payload,
  * This function checks if the callback still exist in the reg_cbs_list
  * and queues the callback to kernel payload for dispatching it to client.
  */
-void synx_timer_handler(struct work_struct *cb_dispatch)
+static void synx_timer_handler(struct work_struct *cb_dispatch)
 {
 	struct synx_timer_cb_data *synx_timer_cb =
 		container_of(cb_dispatch, struct synx_timer_cb_data, cb_dispatch);
@@ -931,7 +931,7 @@ void synx_timer_handler(struct work_struct *cb_dispatch)
 		if (cur == synx_cb) {
 			dprintk(SYNX_VERB, "Deleting timer synx_cb %pK\n", synx_cb);
 			synx_cb->status = SYNX_STATE_TIMEOUT;
-			del_timer(&synx_cb->synx_timer);
+			timer_delete(&synx_cb->synx_timer);
 			list_del_init(&synx_cb->node);
 			queue_work(synx_dev->wq_cb, &synx_cb->cb_dispatch);
 			break;
@@ -948,7 +948,7 @@ free:
 
 
 /* Timer Callback function. This will be called when timer expires */
-void synx_timer_cb(struct timer_list *data)
+static void synx_timer_cb(struct timer_list *data)
 {
 	struct synx_cb_data *synx_cb =
 		container_of(data, struct synx_cb_data, synx_timer);
@@ -1168,7 +1168,7 @@ int synx_internal_cancel_async_wait(
 			dprintk(SYNX_VERB,
 				"Deleting timer synx_cb %p, timeout 0x%llx\n",
 				synx_cb, synx_cb->timeout);
-			del_timer_sync(&synx_cb->synx_timer);
+			timer_delete_sync(&synx_cb->synx_timer);
 		}
 		switch (ret) {
 		case 1:
@@ -2972,7 +2972,7 @@ int synx_deregister_ops(
 }
 EXPORT_SYMBOL(synx_deregister_ops);
 
-void synx_ipc_handler(struct work_struct *cb_dispatch)
+static void synx_ipc_handler(struct work_struct *cb_dispatch)
 {
 	struct synx_signal_cb *signal_cb =
 		container_of(cb_dispatch, struct synx_signal_cb, cb_dispatch);

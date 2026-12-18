@@ -315,4 +315,10 @@ int synx_internal_share_handle_status(struct synx_import_indv_params *params,
  */
 void *synx_internal_get_dma_fence(u32 h_synx);
 
+
+void synx_external_callback(s32 sync_obj, int status, void *data);
+bool synx_fence_enable_signaling(struct dma_fence *fence);
+const char *synx_fence_driver_name(struct dma_fence *fence);
+void synx_fence_release(struct dma_fence *fence);
+
 #endif /* __SYNX_PRIVATE_H__ */

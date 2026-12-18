@@ -281,7 +281,7 @@ void synx_util_put_object(struct synx_coredata *synx_obj)
 	kref_put(&synx_obj->refcount, synx_util_destroy_coredata);
 }
 
-int synx_util_cleanup_merged_fence(struct synx_coredata *synx_obj, int status)
+static int synx_util_cleanup_merged_fence(struct synx_coredata *synx_obj, int status)
 {
 	struct dma_fence_array *array = NULL;
 	u32 i;
@@ -335,7 +335,7 @@ void synx_util_object_destroy(struct synx_coredata *synx_obj)
 			dprintk(SYNX_VERB,
 				"Deleting timer synx_cb 0x%p, timeout 0x%llx\n",
 				synx_cb, synx_cb->timeout);
-			del_timer_sync(&synx_cb->synx_timer);
+			timer_delete_sync(&synx_cb->synx_timer);
 		}
 
 		synx_cb->status = SYNX_STATE_SIGNALED_CANCEL;
@@ -1221,7 +1221,7 @@ void synx_util_callback_dispatch(struct synx_coredata *synx_obj, u32 status)
 			dprintk(SYNX_VERB,
 				"Deleting timer synx_cb %p, timeout 0x%llx\n",
 				synx_cb, synx_cb->timeout);
-			del_timer_sync(&synx_cb->synx_timer);
+			timer_delete_sync(&synx_cb->synx_timer);
 		}
 		synx_cb->status = status;
 		list_del_init(&synx_cb->node);

@@ -42,8 +42,8 @@ ccflags-y += -DCONFIG_QTI_HW_FENCE=1
 endif
 
 obj-m += synx-driver.o
-obj-m += synx/ipclite.o
+# haotian 6.18: use in-tree ipclite.ko instead of duplicate synx/ipclite.ko
 synx-driver-objs := synx/synx.o synx/synx_global.o synx/synx_util.o synx/synx_debugfs.o \
 			synx/synx_compat.o
 synx-driver-$(CONFIG_DEBUG_FS) += synx/synx_debugfs_util.o
-obj-m += synx/test/ipclite_test.o
+# haotian 6.18: skip test module
