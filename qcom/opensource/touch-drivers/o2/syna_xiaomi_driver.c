@@ -1,4 +1,5 @@
 #include <linux/spi/spi.h>
+#include <linux/vmalloc.h>
 #if defined(TOUCH_PLATFORM_XRING)
 #include <linux/err.h>
 #include <linux/errno.h>
@@ -1618,14 +1619,14 @@ static int syna_tcm_touch_doze_analysis(int input)
 			xiaomi_set_sensorhub_nonui_enable(false);
 		break;
 		case TOUCH_12:
-		result = pm_runtime_get_sync(spi->master->dev.parent);
+		result = pm_runtime_get_sync(spi->controller->dev.parent);
 		if (result < 0) {
 			LOGE("Fail to failed to get sync, retval = %d\n", result);
 			return result;
 		}
 		break;
 		case TOUCH_13:
-		result = pm_runtime_put_sync(spi->master->dev.parent);
+		result = pm_runtime_put_sync(spi->controller->dev.parent);
 		if (result < 0) {
 			LOGE("Fail to failed to put sync, retval = %d\n", result);
 			return result;

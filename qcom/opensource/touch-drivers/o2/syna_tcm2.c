@@ -1066,7 +1066,7 @@ void syna_dev_reflash_startup(struct syna_tcm *tcm, bool force_reflash)
 
 	LOGD("Firmware image size = %d\n", fw_image_size);
 #ifdef TOUCH_SENSORHUB_SUPPORT
-	retval = pm_runtime_get_sync(spi->master->dev.parent);
+	retval = pm_runtime_get_sync(spi->controller->dev.parent);
 	if (retval < 0) {
 		LOGE("Fail to failed to get sync, retval = %d\n", retval);
 	} else {
@@ -1128,7 +1128,7 @@ exit:
 
 	pm_relax(&tcm->pdev->dev);
 #ifdef TOUCH_SENSORHUB_SUPPORT
-	retval = pm_runtime_put_sync(spi->master->dev.parent);
+	retval = pm_runtime_put_sync(spi->controller->dev.parent);
 	if (retval < 0) {
 		LOGE("Fail to failed to put sync, retval = %d\n", retval);
 	} else {
@@ -2082,12 +2082,12 @@ err_allocate_cdev:
  * @return
  *    on success, 0; otherwise, negative value on error.
  */
-static int syna_dev_remove(struct platform_device *pdev)
+static void syna_dev_remove(struct platform_device *pdev)
 {
 	struct syna_tcm *tcm = platform_get_drvdata(pdev);
 	if (!tcm) {
 		LOGW("Invalid handle to remove\n");
-		return 0;
+		return;
 	}
 
 	tcm->tp_probe_success = false;
@@ -2139,8 +2139,6 @@ static int syna_dev_remove(struct platform_device *pdev)
 	platform_set_drvdata(pdev, NULL);
 	/* release the device context */
 	syna_pal_mem_free((void *)tcm);
-
-	return 0;
 }
 
 #ifdef CONFIG_PM

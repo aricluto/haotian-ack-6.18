@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: GPL-2.0-only
-ccflags-y += -I$(srctree)/$(src)
-ccflags-y += -I$(srctree)/$(src)/tcm
+ccflags-y += -I$(src)
+ccflags-y += -I$(src)/tcm
 ccflags-y += -DTOUCH_THP_SUPPORT -DTOUCH_FOD_SUPPORT
 ccflags-y += -DTOUCH_SENSORHUB_SUPPORT -DTOUCH_SPI_CS_CLK_DELAY
 ccflags-y += -DCONFIG_TRUSTED_TOUCH
