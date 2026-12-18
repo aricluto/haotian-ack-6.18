@@ -532,6 +532,13 @@ config GH_TLMM_VM_MEM_ACCESS
 	help
 	  Gunyah TLMM VM memory access driver.
 
+
+config QTI_QTEE_SHMBRIDGE
+	tristate "QTI TEE shared memory bridge driver"
+	depends on QCOM_SCM
+	help
+	  QTI TEE shared memory bridge driver.
+
 source "drivers/soc/qcom/mem_buf/Kconfig"
 source "drivers/soc/qcom/memshare/Kconfig"
 source "drivers/soc/qcom/dcvs/Kconfig"

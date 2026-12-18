@@ -22,4 +22,6 @@ int qcom_clk_crmb_set_rate(struct clk *clk,
 			   enum crm_drv_type client_type, u32 client_idx,
 			   u32 resource_idx, u32 pwr_st, u32 ab_rate, u32 ib_rate);
 
+int qcom_clk_get_voltage(struct clk *clk, unsigned long rate);
+
 #endif

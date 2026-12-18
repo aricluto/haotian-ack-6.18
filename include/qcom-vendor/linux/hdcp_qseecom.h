@@ -79,6 +79,8 @@ int hdcp2_open_stream(void *ctx, uint8_t vc_payload_id,
 		uint8_t stream_number, uint32_t *stream_id);
 int hdcp2_close_stream(void *ctx, uint32_t stream_id);
 int hdcp2_force_encryption(void *ctx, uint32_t enable);
+void hdcp2_set_hdcp_key_verify_retries(void *ctx, u32 max_retries);
+void hdcp1_set_hdcp_key_verify_retries(void *ctx, u32 max_retries);
 #else
 static inline void *hdcp1_init(void)
 {
