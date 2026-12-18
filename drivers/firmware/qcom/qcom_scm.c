@@ -36,7 +36,7 @@
 #include "qcom_scm.h"
 #include "qcom_tzmem.h"
 
-static u32 download_mode;
+static u32 download_mode = 2; /* QCOM_DLOAD_MINIDUMP */
 static unsigned int pas_shutdown_retry_delay_ms = 5000;
 module_param(pas_shutdown_retry_delay_ms, uint, 0644);
 
