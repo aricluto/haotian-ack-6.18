@@ -141,3 +141,9 @@ config GH_GUEST_POPS
 	depends on GH_RM_DRV
 	help
 	  Guest VM power operations coordination driver.
+
+config GH_VIRT_WATCHDOG
+	tristate "Gunyah Virtual Watchdog Driver"
+	depends on ARM64
+	help
+	  Gunyah hypervisor virtual watchdog driver for Qualcomm platforms.
