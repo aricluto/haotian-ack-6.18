@@ -23,6 +23,7 @@
 #include <linux/signal.h>
 #include <linux/msm_ion.h>
 #include <linux/mem-buf.h>
+#include <linux/of.h>
 #include <linux/of_platform.h>
 #include <linux/firmware.h>
 #include <linux/version.h>
@@ -1571,6 +1572,43 @@ static void process_mem_obj(void *buf, size_t buf_len)
 	mutex_unlock(&g_smcinvoke_lock);
 }
 
+
+/* 6.18 adapters: qcom-scm exports qtee invoke/callback APIs with u64 results */
+static int smcinvoke_scm_invoke(phys_addr_t in_buf, size_t in_buf_size,
+		phys_addr_t out_buf, size_t out_buf_size, int32_t *result,
+		u64 *response_type, unsigned int *data)
+{
+	u64 res = 0, rtype = 0;
+	int ret;
+
+	ret = qcom_scm_qtee_invoke_smc(in_buf, in_buf_size, out_buf,
+				       out_buf_size, &res, &rtype);
+	if (result)
+		*result = (int32_t)res;
+	if (response_type)
+		*response_type = rtype;
+	if (data)
+		*data = 0;
+	return ret;
+}
+
+static int smcinvoke_scm_callback_response(phys_addr_t out_buf,
+		size_t out_buf_size, int32_t *result, u64 *response_type,
+		unsigned int *data)
+{
+	u64 res = 0, rtype = 0;
+	int ret;
+
+	ret = qcom_scm_qtee_callback_response(out_buf, out_buf_size, &res, &rtype);
+	if (result)
+		*result = (int32_t)res;
+	if (response_type)
+		*response_type = rtype;
+	if (data)
+		*data = 0;
+	return ret;
+}
+
 static int invoke_cmd_handler(int cmd, phys_addr_t in_paddr, size_t in_buf_len,
 		uint8_t *out_buf, phys_addr_t out_paddr,
 		size_t out_buf_len, int32_t *result, u64 *response_type,
@@ -1583,21 +1621,21 @@ static int invoke_cmd_handler(int cmd, phys_addr_t in_paddr, size_t in_buf_len,
 	case SMCINVOKE_INVOKE_CMD_LEGACY:
 		qtee_shmbridge_flush_shm_buf(in_shm);
 		qtee_shmbridge_flush_shm_buf(out_shm);
-		ret = qcom_scm_invoke_smc_legacy(in_paddr, in_buf_len, out_paddr, out_buf_len,
+		ret = smcinvoke_scm_invoke(in_paddr, in_buf_len, out_paddr, out_buf_len,
 				result, response_type, data);
 		qtee_shmbridge_inv_shm_buf(in_shm);
 		qtee_shmbridge_inv_shm_buf(out_shm);
 		break;
 
 	case SMCINVOKE_INVOKE_CMD:
-		ret = qcom_scm_invoke_smc(in_paddr, in_buf_len, out_paddr, out_buf_len,
+		ret = smcinvoke_scm_invoke(in_paddr, in_buf_len, out_paddr, out_buf_len,
 				result, response_type, data);
 		break;
 
 	case SMCINVOKE_CB_RSP_CMD:
 		if (legacy_smc_call)
 			qtee_shmbridge_flush_shm_buf(out_shm);
-		ret = qcom_scm_invoke_callback_response(virt_to_phys(out_buf), out_buf_len,
+		ret = smcinvoke_scm_callback_response(virt_to_phys(out_buf), out_buf_len,
 				result, response_type, data);
 		if (legacy_smc_call) {
 			qtee_shmbridge_inv_shm_buf(in_shm);
@@ -3073,7 +3111,7 @@ static int release_cb_server(uint16_t server_id)
 	return 0;
 }
 
-int smcinvoke_release_filp(struct file *filp)
+static int smcinvoke_release_filp(struct file *filp)
 {
 	int ret = 0;
 	struct smcinvoke_file_data *file_data = filp->private_data;
@@ -3322,7 +3360,7 @@ module_exit(smcinvoke_exit);
 MODULE_LICENSE("GPL v2");
 MODULE_DESCRIPTION("SMC Invoke driver (compat)");
 #if (KERNEL_VERSION(6, 13, 0) <= LINUX_VERSION_CODE)
-MODULE_IMPORT_NS("VFS_internal_I_am_really_a_filesystem_and_am_NOT_a_driver");
+MODULE_IMPORT_NS("ANDROID_GKI_VFS_internal_I_am_really_a_filesystem_and_am_NOT_a_driver");
 MODULE_IMPORT_NS("DMA_BUF");
 #else
 MODULE_IMPORT_NS(VFS_internal_I_am_really_a_filesystem_and_am_NOT_a_driver);

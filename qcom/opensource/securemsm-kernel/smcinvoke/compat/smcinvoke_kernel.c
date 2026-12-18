@@ -14,6 +14,7 @@
 #include <linux/firmware.h>
 #include <linux/elf.h>
 #include "smcinvoke.h"
+
 #include "smcinvoke_object.h"
 #include "IClientEnv.h"
 #if IS_ENABLED(CONFIG_QSEECOM_COMPAT)
@@ -86,7 +87,7 @@ static void tzobject_delete(struct kref *refs)
 	kfree(me);
 }
 
-int getObjectFromHandle(int handle, struct Object *obj)
+static int getObjectFromHandle(int handle, struct Object *obj)
 {
 	int ret = 0;
 
@@ -105,7 +106,7 @@ int getObjectFromHandle(int handle, struct Object *obj)
 	return ret;
 }
 
-int getHandleFromObject(struct Object obj, int *handle)
+static int getHandleFromObject(struct Object obj, int *handle)
 {
 	int ret = 0;
 
@@ -275,6 +276,8 @@ exit:
 	kfree(argptr);
 	return ret | req.result;
 }
+
+int get_root_obj(struct Object *rootObj);
 
 int get_root_obj(struct Object *rootObj)
 {

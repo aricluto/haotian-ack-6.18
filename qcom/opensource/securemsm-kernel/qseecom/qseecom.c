@@ -2074,7 +2074,7 @@ static int qseecom_scale_bus_bandwidth_timer(uint32_t mode)
 			pr_err("Failed to decrease clk ref count.\n");
 			goto err_scale_timer;
 		}
-		del_timer_sync(&(qseecom.bw_scale_down_timer));
+		timer_delete_sync(&(qseecom.bw_scale_down_timer));
 		qseecom.timer_running = false;
 	}
 err_scale_timer:
@@ -9439,7 +9439,7 @@ static void qseecom_deinit_bus(void)
 	qseecom_bus_scale_update_request(qseecom.qsee_perf_client, 0);
 	icc_put(qseecom.icc_path);
 	cancel_work_sync(&qseecom.bw_inactive_req_ws);
-	del_timer_sync(&qseecom.bw_scale_down_timer);
+	timer_delete_sync(&qseecom.bw_scale_down_timer);
 }
 
 static int qseecom_send_app_region(struct platform_device *pdev)
@@ -9996,7 +9996,7 @@ static int qseecom_suspend(struct platform_device *pdev, pm_message_t state)
 				qseecom.current_mode = INACTIVE;
 		}
 
-		del_timer_sync(&(qseecom.bw_scale_down_timer));
+		timer_delete_sync(&(qseecom.bw_scale_down_timer));
 		qseecom.timer_running = false;
 
 		mutex_unlock(&qsee_bw_mutex);
@@ -10117,7 +10117,7 @@ static void qseecom_exit(void)
 
 MODULE_LICENSE("GPL v2");
 MODULE_DESCRIPTION("QTI Secure Execution Environment Communicator");
-MODULE_IMPORT_NS(DMA_BUF);
+MODULE_IMPORT_NS("DMA_BUF");
 
 module_init(qseecom_init);
 module_exit(qseecom_exit);

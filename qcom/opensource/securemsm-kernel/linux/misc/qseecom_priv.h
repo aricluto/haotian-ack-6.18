@@ -8,9 +8,7 @@
 
 #include <linux/types.h>
 
-#if !IS_ENABLED(CONFIG_QSEECOM) && !IS_ENABLED(CONFIG_ARCH_SA8155)
 int get_qseecom_kernel_fun_ops(void);
-#endif
 
 
 #endif
