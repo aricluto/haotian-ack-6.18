@@ -25,17 +25,21 @@ OUT_73 = os.path.join(ROOT, "out-gki-bringup")
 OUT_DOC = "/home/aric/haotian-notes/mainline/docs/ACK-73-DTS-MATRIX.md"
 
 CATEGORIES = [
-    "Phase 1",
+    "Phase 1A",
+    "Phase 1B",
     "Phase 3A",
     "Phase 3B",
     "Phase 3C",
     "Phase 4",
+    "Unclassified",
     "Ignore / Other-SoC",
 ]
 
 
 # ---------------------------------------------------------------------------
-# Classification rules (ordered, first match wins)
+# Classification rules (ordered, first match wins).
+# There is intentionally NO blind "qcom,* => Phase 1" fallback: anything not
+# explicitly recognised ends up in "Unclassified" for manual review.
 # ---------------------------------------------------------------------------
 def classify(c):
     # --- exact generic / pseudo / test / debug nodes -----------------------
@@ -63,14 +67,16 @@ def classify(c):
     # --- Phase 4: Xiaomi / HyperOS optional value-added modules -----------
     if c in ("xiaomi,bootmonitor_pmsg", "xiaomi,connector_antiburn",
              "xiaomi,dump_display", "xiaomi,mi_trace", "xiaomi,mtdoops_pmsg",
-             "xiaomi,mitee", "xiaomi,mitee-hlos-ipc"):
+             "xiaomi,mitee", "xiaomi,mitee-hlos-ipc", "qcom,gclk"):
         return "Phase 4"
 
-    # --- Phase 1: crm-v2 resource driver (loaded in vendor_ramdisk) --------
-    if c.startswith(("qcom,cam-crm", "qcom,disp-crm", "qcom,pcie-crm")):
-        return "Phase 1"
-
-    # --- Phase 3C: audio / video / camera / fingerprint / NFC --------------
+    # --- Phase 3C: audio / video / camera / fingerprint / NFC / satellite --
+    if c in ("qcom,qbt-handler",):  # fingerprint
+        return "Phase 3C"
+    if c in ("qcom,lpi-pinctrl",):  # audio LPASS LPI pinctrl
+        return "Phase 3C"
+    if c in ("xiaomi_rsmc",):  # peripherals / satellite comms
+        return "Phase 3C"
     if c.startswith(("qcom,cam-", "qcom,cam_", "qcom,csiphy", "qcom,csid",
                      "qcom,mc_tfe", "qcom,vfe-lite", "qcom,cci")):
         return "Phase 3C"
@@ -91,6 +97,10 @@ def classify(c):
         return "Phase 3C"
     if c in ("st,st21nfc", "st,st54spi_gpio", "xiaomi,xiaomi-fp"):
         return "Phase 3C"
+    if c in ("qcom,msm-cam-smmu", "qcom,msm-cam-smmu-cb"):
+        return "Phase 3C"
+    if c.startswith(("qcom,msm-cam-", "qcom,cam")):
+        return "Phase 3C"
 
     # --- Phase 3A: display / touch / GPU / mmrm ----------------------------
     if c.startswith(("qcom,dsi-", "qcom,sde-", "qcom,dp-display",
@@ -109,6 +119,8 @@ def classify(c):
         return "Phase 3A"
 
     # --- Phase 3B: DSP / TEE / IPA / RMNET / WLAN / BT / Gunyah ------------
+    if c in ("smmu-proxy-sender",):  # securemsm-kernel
+        return "Phase 3B"
     if c.startswith(("qcom,gunyah", "qcom,gh-", "gunyah-resource-manager",
                      "qcom,resource-manager", "qcom,mem-buf",
                      "qcom,qrtr-gunyah")):
@@ -138,85 +150,147 @@ def classify(c):
     if c in ("qcom,pci-msm", "qcom,pci-msi") or c.startswith("mdm,"):
         return "Phase 3B"
 
-    # --- Phase 1: clocks / TLMM / NoC / RPMh / SMMU / UFS / USB / PMIC / IPC ---
-    if c in ("qcom,sun", "qcom,sun-mtp", "qcom,sunp", "qcom,sunp-mtp", "qcom,mtp"):
-        return "Phase 1"
-    if "noc" in c or c in ("qcom,sun-mc_virt", "qcom,sun-gem_noc",
-                           "qcom,sun-llcc") or c.startswith("qcom,llcc-"):
-        return "Phase 1"
-    if c.startswith(("qcom,sun-gcc", "qcom,sun-dispcc", "qcom,sun-camcc",
-                     "qcom,sun-gpucc", "qcom,sun-videocc", "qcom,sun-evacc",
-                     "qcom,sun-tcsrcc", "qcom,sun-cambistmclkcc",
-                     "qcom,sun-debugcc", "qcom,sun-rpmh-clk",
-                     "qcom,sun-clk_virt", "qcom,sun-gx_clkctl")):
-        return "Phase 1"
-    if c in ("qcom,bcm-voter", "qcom,sun-tlmm", "qcom,lpi-pinctrl"):
-        return "Phase 1"
-    if c.startswith(("qcom,rpmh-", "qcom,gdsc", "qcom,sys-pm-",
-                     "qcom,spmi-", "qcom,pm")):
-        return "Phase 1"
-    if c.startswith(("qcom,scm", "qcom,smem", "qcom,ipcc", "qcom,ipclite",
-                     "qcom,cmd-db", "qcom,glink", "qcom,aoss-qmp",
-                     "qcom,qmp-mbox", "qcom,smp2p", "qcom,tcsr-mutex",
-                     "qcom,qfprom", "qcom,sun-qfprom", "qcom,imem",
-                     "qcom,msm-imem", "qcom,mem-offline", "qcom,memshare",
-                     "qcom,sharedmem-uio", "qcom,reboot-reason",
-                     "qcom,resource-manager")):
-        return "Phase 1"
-    if c.startswith(("qcom,qsmmu", "qcom,qtb500", "qcom,iommu-dma",
-                     "qcom,iommu-debug-usecase", "smmu-proxy-sender")):
-        return "Phase 1"
-    if c in ("qcom,msm-cam-smmu", "qcom,msm-cam-smmu-cb"):
-        return "Phase 3C"
-    if c in ("qcom,ufshc", "qcom,ufs-phy-qmp-v4-sun", "qcom,sdhci-msm-v5"):
-        return "Phase 1"
+    # =======================================================================
+    # Phase 1A: minimal boot-to-ADB / UFS / ramoops essential chain
+    # =======================================================================
+    if c in ("qcom,sun", "qcom,sun-mtp", "qcom,sunp", "qcom,sunp-mtp",
+             "qcom,mtp"):
+        return "Phase 1A"
+    # GCC / TCSRCC / rpmh-clk
+    if c in ("qcom,sun-gcc", "qcom,sun-tcsrcc", "qcom,sun-rpmh-clk"):
+        return "Phase 1A"
+    # TLMM + SPMI PMIC GPIO pin controllers
+    if c == "qcom,sun-tlmm":
+        return "Phase 1A"
+    if c.startswith("qcom,pm") and c.endswith("-gpio"):
+        return "Phase 1A"
+    # qnoc-sun + icc-bcm-voter + LLCC
+    if "noc" in c:
+        return "Phase 1A"
+    if c in ("qcom,bcm-voter", "qcom,sun-mc_virt", "qcom,sun-gem_noc",
+             "qcom,sun-llcc"):
+        return "Phase 1A"
+    # rpmh / cmd-db / pdc / ipcc / smem / smp2p / glink / aoss
+    if c in ("qcom,rpmh-rsc", "qcom,cmd-db", "qcom,aoss-qmp", "qcom,qmp-mbox",
+             "qcom,pdc", "qcom,sun-pdc", "qcom,ipcc", "qcom,smem",
+             "qcom,smem_mailbox", "qcom,smp2p", "qcom,smp2p-sleepstate",
+             "qcom,glink", "qcom,glinkpkt", "qcom,tcsr-mutex",
+             "qcom,qfprom", "qcom,sun-qfprom", "qcom,msm-imem"):
+        return "Phase 1A"
+    if c.startswith("qcom,msm-imem-"):
+        return "Phase 1A"
+    # regulators
+    if c in ("qcom,rpmh-vrm-regulator", "qcom,rpmh-arc-regulator",
+             "qcom,rpmh-pbs-regulator", "qcom,rpmh-xob-regulator",
+             "qcom,gdsc", "qti-regulator-fixed", "regulator-fixed",
+             "qcom,sys-pm-sun"):
+        return "Phase 1A"
+    # qcom-scm
+    if c in ("qcom,scm", "qcom,scm-v1.1"):
+        return "Phase 1A"
+    # SPMI arbiter + PMIC core
+    if c in ("qcom,spmi-pmic-arb", "qcom,spmi-pmic"):
+        return "Phase 1A"
+    # SMMU / IOMMU
+    if c in ("qcom,qsmmu-v500", "qcom,qsmmuv500-tbu", "qcom,qtb500",
+             "qcom,iommu-dma"):
+        return "Phase 1A"
+    # UFS + UFS PHY
+    if c in ("qcom,ufshc", "qcom,ufs-phy-qmp-v4-sun"):
+        return "Phase 1A"
+    # USB DWC3 + PHYs
     if c in ("qcom,dwc-usb3-msm", "snps,dwc3", "qcom,msm-eud",
              "qcom,pmic-eusb2-repeater", "qcom,usb-m31-eusb2-phy",
-             "qcom,usb-ssphy-qmp-dp-combo", "usb-nop-xceiv",
-             "qcom,altmode-glink", "qcom,ucsi-glink"):
-        return "Phase 1"
-    if c.startswith(("qcom,geni-", "qcom,i2c-", "qcom,spi-", "qcom,q2spi-",
-                     "qcom,msm-geni-", "qcom,gpi-dma", "qcom,bam-")):
-        return "Phase 1"
-    if c.startswith("qcom,cpucp") or c in ("qcom,pdc", "qcom,sun-pdc",
-                                           "qcom,pcie-pdc", "qcom,sun-pcie-pdc"):
-        return "Phase 1"
-    if c.startswith(("qcom,cpufreq", "qcom,dcvs", "qcom,memlat",
-                     "qcom,cpu-", "qcom,cpuss-", "qcom,devfreq-cdev",
-                     "qcom,mpam", "qcom,platform-mpam", "qcom,slc-mpam",
-                     "qcom,qmi-", "qcom,ddr-cooling", "qcom,limits-stat",
-                     "qcom,userspace-cooling", "qcom,thermal-pause",
-                     "qcom,tsens", "qcom,scid-heuristics", "qcom,lpm-",
+             "qcom,usb-ssphy-qmp-dp-combo", "usb-nop-xceiv"):
+        return "Phase 1A"
+    # GENI serial / debug UART
+    if c in ("qcom,msm-geni-serial-hs", "qcom,geni-debug-uart",
+             "qcom,geni-se-qup"):
+        return "Phase 1A"
+    # ramoops
+    if c == "ramoops":
+        return "Phase 1A"
+    # power/reset/input/rtc
+    if c in ("qcom,pm8998-pon", "qcom,pmk8350-pon",
+             "qcom,pmk8350-pwrkey", "qcom,pmk8350-pwrkey-bark",
+             "qcom,pmk8350-pwrkey-resin-bark", "qcom,pmk8350-resin",
+             "qcom,pm8941-pwrkey", "qcom,pm8941-resin",
+             "qcom,pmk8350-rtc", "qcom,pm8941-rtc",
+             "qcom,reboot-reason"):
+        return "Phase 1A"
+    # QTI PMIC glink + core charging subsystem (wireless excluded)
+    if c in ("qcom,qti-pmic-glink", "qcom,pmic-glink-debug",
+             "qcom,charger-ulog-glink"):
+        return "Phase 1A"
+    if c.startswith("mca,") or c.startswith("mca_"):
+        if any(k in c for k in ("wireless", "fod")):
+            return "Phase 1B"
+        return "Phase 1A"
+
+    # =======================================================================
+    # Phase 1B: secondary platform drivers not blocking Phase 2 ADB boot
+    # =======================================================================
+    # secondary clock controllers
+    if c.startswith(("qcom,sun-dispcc", "qcom,sun-gpucc", "qcom,sun-camcc",
+                     "qcom,sun-videocc", "qcom,sun-evacc",
+                     "qcom,sun-cambistmclkcc", "qcom,sun-debugcc",
+                     "qcom,sun-clk_virt", "qcom,sun-gx_clkctl")):
+        return "Phase 1B"
+    # MPAM
+    if c in ("qcom,mpam", "qcom,mpam-msc", "qcom,mpam-slc",
+             "qcom,platform-mpam", "qcom,slc-mpam", "qcom,cpu-mpam"):
+        return "Phase 1B"
+    # DCVS / memlat / bwmon / cpufreq / thermal / CPU stats
+    if c.startswith(("qcom,dcvs", "qcom,memlat", "qcom,bwmon",
+                     "qcom,llcc-", "qcom,cpucp", "qcom,cpufreq",
+                     "qcom,cpuss-", "qcom,cpu-", "qcom,qmi-",
+                     "qcom,devfreq-", "qcom,ddr-cooling", "qcom,lpm-",
                      "qcom,mpm2-", "qcom,gic-intr-routing", "qcom,pmu",
                      "qcom,trng")):
-        return "Phase 1"
-    # --- Phase 1 charging / battery / PMIC glink chain ---------------------
-    if c.startswith("mca,") or c.startswith("mca_"):
-        return "Phase 1"
+        return "Phase 1B"
+    if c.startswith("qcom,sys-pm-") and c != "qcom,sys-pm-sun":
+        return "Phase 1B"
+    if c in ("qcom,limits-stat", "qcom,userspace-cooling-devices",
+             "qcom,thermal-pause", "qcom,tsens-v2", "qcom,scid-heuristics",
+             "qcom,sdhci-msm-v5"):
+        return "Phase 1B"
+    # CRM v2
+    if c.startswith(("qcom,cam-crm", "qcom,disp-crm", "qcom,pcie-crm")):
+        return "Phase 1B"
+    # UCSI / altmode
+    if c in ("qcom,ucsi-glink", "qcom,altmode-glink"):
+        return "Phase 1B"
+    # I2C/SPI/I3C/Q2SPI/GPI/BAM
+    if c.startswith(("qcom,geni-i3c", "qcom,q2spi-", "qcom,i2c-",
+                     "qcom,spi-", "qcom,gpi-dma", "qcom,bam-",
+                     "qcom,dma-heaps")):
+        return "Phase 1B"
+    # PMIC secondary (ADC/SDAM/temp alarm/pwm/ecid/pon-log/ocp notifier)
+    if c in ("qcom,spmi-pmic-arb-debug", "qcom,spmi-adc5-gen3",
+             "qcom,spmi-sdam", "qcom,spmi-temp-alarm", "qcom,i2c-pmic",
+             "qcom,pm8350c-pwm", "qcom,pmk8550-pwm", "qcom,pmic-ecid",
+             "qcom,pmic-pon-log", "qcom,regulator-ocp-notifier"):
+        return "Phase 1B"
+    # misc secondary platform / debug
+    if c in ("qcom,pcie-pdc", "qcom,sun-pcie-pdc", "qcom,ipclite",
+             "qcom,ipcc-self-ping", "qcom,mem-offline", "qcom,memshare",
+             "qcom,memshare-peripheral", "qcom,glink-adc",
+             "qcom,sharedmem-uio", "qcom,dmof", "qcom,iommu-debug-usecase",
+             "qcom,tlmm-vm-mem-access"):
+        return "Phase 1B"
+    if c.startswith("qcom,smp2p-interrupt-"):
+        return "Phase 1B"
+    # battery / charger extras / vendor fuel gauges / wireless charging
     if c in ("qcom,battery-charger", "qcom,battery-debug", "qcom,bcl-v5",
-             "qcom,pm8550-bcl-v5", "qcom,msm-bcl-soc", "qcom,qti-pmic-glink",
-             "qcom,pmic-glink-debug", "qcom,charger-ulog-glink",
-             "qcom,pmic-pon-log", "qcom,pmic-ecid", "qcom,pmic-pon-log",
-             "ti,bq27z561_master", "hl7603", "sc8585_master", "sc8585_slave",
-             "fuda,nu1652", "xiaomi,smart_charge", "xiaomi,soc_limit",
-             "xiaomi,strategy_fg", "xiaomi,charger_partition", "xiaomi_rsmc",
-             "qcom,qti-pmic-glink"):
-        return "Phase 1"
-    if c in ("ramoops", "qcom,mem-object"):
-        return "Phase 1"
+             "qcom,pm8550-bcl-v5", "qcom,msm-bcl-soc", "fuda,nu1652",
+             "hl7603", "sc8585_master", "sc8585_slave",
+             "ti,bq27z561_master", "xiaomi,charger_partition",
+             "xiaomi,smart_charge", "xiaomi,soc_limit",
+             "xiaomi,strategy_fg"):
+        return "Phase 1B"
 
-    # --- Phase 3B/3C leftovers that are easy to misclassify ----------------
-    if c.startswith(("qcom,msm-cam-", "qcom,cam")):
-        return "Phase 3C"
-    if c in ("qcom,sun-cvp",):
-        return "Phase 3C"
-    if c.startswith("qcom,noc"):
-        return "Phase 1"
-
-    # fallback: qcom core platform / IPC -> Phase 1, everything else ignore
-    if c.startswith("qcom,"):
-        return "Phase 1"
-    return "Ignore / Other-SoC"
+    # --- Unclassified: never silently fold into a boot phase ---------------
+    return "Unclassified"
 
 
 # ---------------------------------------------------------------------------
@@ -416,11 +490,13 @@ def main():
     L.append("| **Total** | **%d** | 规范化 compatible 字符串（原 DTS 含 `\\0` 复合串共 %d 个 raw token） |" %
              (total_norm, raw_unique))
     desc = {
-        "Phase 1": "一阶段启动必需：时钟/TLMM/NoC/RPMh/SMMU/UFS/ICE/USB/PMIC/SCM/IPC/串口/充电",
+        "Phase 1A": "最小化开机进 ADB / UFS / ramoops 必需（GCC/TCSRCC/rpmh-clk/TLMM/NoC/RPMh/SCM/SMMU/UFS/USB/串口/PMIC/充电核心）",
+        "Phase 1B": "次级平台（dispcc/gpucc/camcc/videocc/evacc/cambistmclkcc、mpam、dcvs/memlat/bwmon、crm-v2、ucsi/altmode、无线充电、i3c/q2spi 等不阻塞 Phase 2 ADB 首启）",
         "Phase 3A": "显示/触控/GPU（含 mmrm）",
-        "Phase 3B": "DSP/TEE/IPA/RMNET/WLAN/BT/Gunyah/Modem",
-        "Phase 3C": "音频/视频/指纹/NFC/相机",
-        "Phase 4": "HyperOS / 小米可选增值模块",
+        "Phase 3B": "DSP/TEE/IPA/RMNET/WLAN/BT/Gunyah/Modem/securemsm-kernel",
+        "Phase 3C": "音频/视频/指纹/NFC/相机/卫星通信",
+        "Phase 4": "HyperOS / 小米可选增值模块（含 WALT gclk）",
+        "Unclassified": "未能精确归类的 compatible，需人工复核（禁止盲目并入 Phase 1）",
         "Ignore / Other-SoC": "可忽略（通用伪节点、Coresight/测试/调试）或外接无关项",
     }
     for k in CATEGORIES:

@@ -28,51 +28,34 @@ FRAG_DEVICE = os.path.join(ROOT, "configs", "haotian-7.3.config")
 FRAG_BRINGUP = os.path.join(ROOT, "configs", "haotian-bringup.config")
 CLANG_BIN = "/home/aric/h17/neoteric/prebuilts/clang/host/linux-x86/clang-r596125/bin"
 
-# Core GKI switches that MUST NOT silently regress (zero unexpected changes
-# versus the pristine gki_defconfig build in out-gki/.config).
-CORE_SYMBOLS = [
-    # ZRAM / memory
-    "CONFIG_ZRAM", "CONFIG_ZRAM_BACKEND_LZ4", "CONFIG_ZRAM_BACKEND_ZSTD",
-    "CONFIG_ZRAM_BACKEND_LZO", "CONFIG_ZRAM_WRITEBACK", "CONFIG_ZRAM_MULTI_COMP",
-    "CONFIG_ZRAM_ANDROID_IOCTL",
-    # cgroup / scheduler / ABI
-    "CONFIG_CGROUP_PIDS", "CONFIG_CGROUP_BPF", "CONFIG_CPUSETS",
-    "CONFIG_RSEQ", "CONFIG_CFS_BANDWIDTH", "CONFIG_SCHED_PROXY_EXEC",
-    # core platform / sync / ABI
-    "CONFIG_SW_SYNC", "CONFIG_CMA_SYSFS", "CONFIG_MODULES", "CONFIG_MODVERSIONS",
-    "CONFIG_MODULE_SIG", "CONFIG_MODULE_SIG_ALL", "CONFIG_MODULE_SIG_SHA256",
-    "CONFIG_GENDWARFKSYMS",
-    # security / toolchain hardening
-    "CONFIG_INIT_STACK_ALL_ZERO", "CONFIG_CFI", "CONFIG_SHADOW_CALL_STACK",
-    "CONFIG_STACKPROTECTOR", "CONFIG_STACKPROTECTOR_STRONG",
-    "CONFIG_FORTIFY_SOURCE", "CONFIG_HARDENED_USERCOPY",
-    "CONFIG_ARM64_PTR_AUTH", "CONFIG_ARM64_PTR_AUTH_KERNEL", "CONFIG_ARM64_BTI",
-    "CONFIG_RANDOMIZE_BASE", "CONFIG_LTO_NONE", "CONFIG_KASAN",
-    # UBSAN (explicitly audited; TRAP/LOCAL_BOUNDS allowed diagnostic change)
-    "CONFIG_UBSAN", "CONFIG_UBSAN_BOUNDS", "CONFIG_UBSAN_ARRAY_BOUNDS",
-    "CONFIG_UBSAN_TRAP", "CONFIG_UBSAN_LOCAL_BOUNDS",
-    # pstore / ramoops (required for bring-up crash logs)
-    "CONFIG_PSTORE", "CONFIG_PSTORE_CONSOLE", "CONFIG_PSTORE_PMSG",
-    "CONFIG_PSTORE_RAM",
-]
-
-# Allowed, documented bring-up diagnostic deltas (symbol -> required new value).
-EXPECTED_DIAGNOSTIC_CHANGES = {
-    "CONFIG_UBSAN_TRAP": ("n", "bring-up: UBSAN_BOUNDS reports instead of BRK panic"),
-    "CONFIG_UBSAN_LOCAL_BOUNDS": ("n", "derived from CONFIG_UBSAN_TRAP=n"),
+# Allowed, documented bring-up diagnostic/build-time deltas. ONLY these
+# symbols may differ from a =y value in the pristine gki_defconfig build.
+# symbol -> set of allowed new values (and reason)
+ALLOWED_DIAGNOSTIC_DELTAS = {
+    "CONFIG_UBSAN_TRAP": ({"n"}, "bring-up: UBSAN_BOUNDS reports instead of BRK panic"),
+    "CONFIG_UBSAN_LOCAL_BOUNDS": ({"n"}, "derived from CONFIG_UBSAN_TRAP=n"),
+    "CONFIG_WERROR": ({"n"}, "build-time switch: allow vendor warnings during bring-up"),
+    "CONFIG_SECTION_MISMATCH_WARN_ONLY": ({"y"}, "build-time switch: modpost section mismatch warning only"),
 }
 
+# Symbols that must be =y after bring-up config generation.
 REQUIRED_ON = [
     "CONFIG_ARCH_QCOM",
+    "CONFIG_ARCH_SUNXI",
+    "CONFIG_ARCH_HISI",
+    "CONFIG_ARCH_TEGRA",
+    "CONFIG_ARM_GIC_PM",
+    "CONFIG_ARCH_HAS_RESET_CONTROLLER",
     "CONFIG_UBSAN", "CONFIG_UBSAN_BOUNDS",
     "CONFIG_PSTORE", "CONFIG_PSTORE_CONSOLE", "CONFIG_PSTORE_PMSG",
     "CONFIG_PSTORE_RAM",
 ]
 REQUIRED_OFF = ["CONFIG_UBSAN_TRAP"]
 
-# Must be explicitly present in haotian-7.3.config.
+# Must be explicitly present in haotian-7.3.config. These are ONLY =m
+# vendor/upstream driver collisions or unrelated-SoC =m modules; no =y core
+# GKI symbol may ever appear here.
 REQUIRED_DISABLES = [
-    "ARCH_TEGRA", "ARCH_SUNXI", "ARCH_HISI",
     "PINCTRL_SM8750", "INTERCONNECT_QCOM_SM8750",
     "SM_CAMCC_8750", "SM_DISPCC_8750", "SM_GCC_8750", "SM_GPUCC_8750",
     "SM_TCSRCC_8750", "SM_VIDEOCC_8750",
@@ -182,25 +165,51 @@ def main():
     emit("=== Option A config audit: %s ===" % base_cfg)
     emit("baseline: %s" % args.native)
     failures = []
-    core_reg = 0
-    core_same = 0
-    core_expected = 0
 
-    emit("-- core GKI symbols (%d) --" % len(CORE_SYMBOLS))
-    for sym in CORE_SYMBOLS:
-        b = ref.get(sym, "n")
-        n = new.get(sym, "n")
-        if b == n:
-            core_same += 1
-            status = "OK"
-        elif sym in EXPECTED_DIAGNOSTIC_CHANGES and n == EXPECTED_DIAGNOSTIC_CHANGES[sym][0]:
-            core_expected += 1
-            status = "OK(expected: %s)" % EXPECTED_DIAGNOSTIC_CHANGES[sym][1]
-        else:
-            core_reg += 1
-            status = "UNEXPECTED-DIFF"
-            failures.append("%s: baseline=%s new=%s" % (sym, b, n))
-        emit("  %-38s base=%-12s new=%-12s %s" % (sym, b, n, status))
+    # 3a. fragment must never disable a native gki =y symbol.
+    dev_cfg = parse_config(FRAG_DEVICE)
+    frag_bad = []
+    for sym, val in dev_cfg.items():
+        if val == "n" and ref.get(sym) == "y" and sym not in ALLOWED_DIAGNOSTIC_DELTAS:
+            frag_bad.append(sym)
+    if frag_bad:
+        for sym in sorted(frag_bad):
+            failures.append("haotian-7.3.config disables native GKI =y symbol: %s" %
+                            sym)
+            emit("  FRAGMENT-DISABLES-GKI-Y: %s" % sym)
+
+    # 3b. FULL per-key comparison of EVERY native gki_defconfig =y symbol.
+    ref_y = sorted(sym for sym, v in ref.items() if v == "y")
+    full_same = 0
+    full_allowed = 0
+    full_diffs = []
+    for sym in ref_y:
+        nv = new.get(sym, "n")
+        if nv == "y":
+            full_same += 1
+            continue
+        allowed = ALLOWED_DIAGNOSTIC_DELTAS.get(sym)
+        if allowed and nv in allowed[0]:
+            full_allowed += 1
+            emit("  allowed delta %-34s base=y new=%s (%s)" %
+                 (sym, nv, allowed[1]))
+            continue
+        full_diffs.append((sym, "y", nv))
+        emit("  UNEXPECTED-DIFF %-30s base=y new=%s" % (sym, nv))
+    for sym, base, nv in full_diffs:
+        failures.append("%s: baseline=%s new=%s" % (sym, base, nv))
+
+    emit("-- full gki_defconfig =y audit: %d symbols checked, %d identical, "
+         "%d allowed diagnostic/build delta, %d unexpected --" %
+         (len(ref_y), full_same, full_allowed, len(full_diffs)))
+
+    # 3c. report any newly added =y symbols (visibility; must be build-only).
+    added_y = sorted(sym for sym, v in new.items()
+                     if v == "y" and ref.get(sym) != "y")
+    emit("-- newly added =y symbols vs native (must be build-only): %d --" %
+         len(added_y))
+    for sym in added_y:
+        emit("  added =y: %s (base=%s)" % (sym, ref.get(sym, "<unset>")))
 
     emit("")
     emit("-- required invariants --")
@@ -218,21 +227,30 @@ def main():
         else:
             emit("  %-38s OK (n, UBSAN logs instead of trap)" % sym)
 
-    # 4. unrelated SoC / colliding upstream driver audit
-    enabled_bad = sorted(sym for sym, v in new.items()
-                         if v in ("y", "m") and is_forbidden_soc_symbol(sym))
+    # 4. unrelated SoC / colliding upstream driver audit.
+    # Native gki_defconfig =y symbols (ARCH_TEGRA/SUNXI/HISI etc.) are protected
+    # core decisions and MUST stay y; only forbidden =m modules or newly added
+    # (non-baseline) =y symbols are rejected here.
+    enabled_bad = []
+    for sym, v in new.items():
+        if not is_forbidden_soc_symbol(sym):
+            continue
+        if v == "m" or (v == "y" and ref.get(sym) != "y"):
+            enabled_bad.append(sym)
+    enabled_bad.sort()
     emit("")
-    emit("-- unrelated SoC / upstream *-sm8750 driver symbols enabled: %d --" %
-         len(enabled_bad))
+    emit("-- forbidden unrelated SoC / colliding upstream driver =m (or newly "
+         "added =y) symbols enabled: %d --" % len(enabled_bad))
     for sym in enabled_bad:
         emit("  BAD ENABLED: %s=%s" % (sym, new[sym]))
         failures.append("unrelated SoC symbol enabled: %s=%s" % (sym, new[sym]))
 
     emit("")
-    if core_reg == 0 and not failures:
-        emit("RESULT: PASS — core GKI symbols: %d identical, %d expected bring-up "
-             "diagnostic delta, 0 unexpected regressions; %d forbidden SoC symbols "
-             "enabled." % (core_same, core_expected, len(enabled_bad)))
+    if not failures:
+        emit("RESULT: PASS — full gki_defconfig =y audit: %d/%d identical, %d "
+             "allowed diagnostic/build delta, 0 unexpected; %d forbidden SoC "
+             "symbols enabled." % (full_same, len(ref_y), full_allowed,
+                                   len(enabled_bad)))
     else:
         emit("RESULT: FAIL — %d failure(s):" % len(failures))
         for f in failures:
@@ -242,7 +260,7 @@ def main():
     with open(report, "w") as f:
         f.write("\n".join(lines) + "\n")
     print("audit report written to " + report)
-    return 0 if (core_reg == 0 and not failures) else 1
+    return 0 if not failures else 1
 
 
 if __name__ == "__main__":
