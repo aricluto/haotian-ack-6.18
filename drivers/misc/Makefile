@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: GPL-2.0
+ccflags-y += -I$(srctree)/include/qcom-vendor
 #
 # Makefile for misc devices that really don't fit anywhere else.
 #
@@ -80,3 +81,4 @@ obj-$(CONFIG_PKVM_SMC_FILTER)	+= pkvm-smc/
 obj-$(CONFIG_PKVM_IOMMU_TEMPLATE)  += pkvm-iommu-temp/
 obj-$(CONFIG_MI_HARDWARE_ID)	+= hwid/
 obj-$(CONFIG_MIEV)		+= miev/
+obj-$(CONFIG_QSEECOM_PROXY)	+= qseecom_proxy.o

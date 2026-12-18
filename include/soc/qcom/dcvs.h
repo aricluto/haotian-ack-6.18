@@ -10,6 +10,8 @@
 #include <linux/kernel.h>
 #include <linux/errno.h>
 
+int boost_dcvs_freq(int freq, u32 hw_type);
+
 #define QCOM_DCVS_WIDTH_PROP	"qcom,bus-width"
 #define QCOM_DCVS_HW_PROP	"qcom,dcvs-hw-type"
 #define QCOM_DCVS_PATH_PROP	"qcom,dcvs-path-type"

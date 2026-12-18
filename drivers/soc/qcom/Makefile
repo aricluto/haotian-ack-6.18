@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: GPL-2.0
+ccflags-y += -I$(srctree)/include/qcom-vendor
 CFLAGS_rpmh-rsc.o := -I$(src)
 CFLAGS_qcom_aoss.o := -I$(src)
 obj-$(CONFIG_QCOM_AOSS_QMP) +=	qcom_aoss.o
@@ -61,3 +62,13 @@ obj-$(CONFIG_QCOM_IPCLITE) += ipclite.o
 obj-$(CONFIG_QCOM_MEM_BUF_DEV) += mem_buf/
 obj-$(CONFIG_QTI_ALTMODE_GLINK) += altmode-glink.o
 obj-$(CONFIG_QTI_CHARGER_ULOG_GLINK) += charger-ulog-glink.o
+
+obj-$(CONFIG_QCOM_DEBUG_SYMBOL) += debug_symbol.o
+obj-$(CONFIG_QCOM_MINIDUMP) += minidump.o
+minidump-y += msm_minidump.o minidump_log.o
+minidump-$(CONFIG_QCOM_MINIDUMP_PANIC_MEMORY_INFO) += minidump_memory.o
+obj-$(CONFIG_QCOM_VA_MINIDUMP) += qcom_va_minidump.o
+obj-$(CONFIG_QCOM_FSA4480_I2C) += fsa4480-i2c.o
+obj-$(CONFIG_QCOM_WCD_USBSS_I2C) += wcd_usbss_i2c.o
+wcd_usbss_i2c-y += wcd-usbss-regmap.o wcd-usbss-tables.o wcd-usbss-utils.o wcd939x-i2c.o
+obj-$(CONFIG_IPC_LOGGING) += ipc_logging/

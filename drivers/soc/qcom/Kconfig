@@ -414,6 +414,117 @@ config QCOM_SECURE_BUFFER
 	help
 	  Qualcomm secure buffer support.
 
+
+config QCOM_DEBUG_SYMBOL
+	tristate "Enable Debug Symbol Support"
+	depends on ANDROID_DEBUG_KINFO
+	help
+	  This enables Debug Symbol Support. This driver is based on
+	  Google Debug Kinfo driver to lookup symbols for debug usage.
+
+config IPC_LOGGING
+	tristate "Debug Logging for IPC Drivers"
+	select GENERIC_TRACER
+	depends on DEBUG_FS
+	help
+	  IPC Logging driver provides a cyclic buffer based logging support in a
+	  driver specific context with debugfs extraction.
+
+config IPC_LOGGING_CDEV
+	tristate "Ipc Logging Character Device"
+	depends on IPC_LOGGING
+	help
+	  Character device for ipc logging.
+
+config IPC_LOG_MINIDUMP_BUFFERS
+	int "Ipc log buffers count that can be dumped with minidump"
+	depends on IPC_LOGGING
+	default 0
+	help
+	  Maximum number of ipc log buffers dumped by minidump.
+
+config QCOM_MINIDUMP
+	tristate "QCOM Minidump Support"
+	depends on QCOM_SMEM && KALLSYMS
+	help
+	  Enables minidump feature; clients can register state to dump at
+	  panic/WDT when DLOAD mode is enabled.
+
+config QCOM_VA_MINIDUMP
+	tristate "QCOM VA Minidump Support"
+	depends on QCOM_MINIDUMP
+	help
+	  Minidump support for VA based dynamic structures made into an ELF.
+
+config QCOM_DYN_MINIDUMP_STACK
+	bool "QTI Dynamic Minidump Stack Registration Support"
+	depends on QCOM_MINIDUMP
+	help
+	  Dynamic current task stack registration support.
+
+config QCOM_MINIDUMP_FTRACE
+	bool "QCOM Minidump Ftrace Support"
+	depends on QCOM_MINIDUMP
+	help
+	  Ftrace buffer registration in minidump table.
+
+config QCOM_MINIDUMP_PANIC_DUMP
+	bool "QCOM Minidump Panic dumps Support"
+	depends on QCOM_MINIDUMP
+	help
+	  Debug information collection on panic in minidump.
+
+config QCOM_MINIDUMP_PANIC_CPU_CONTEXT
+	bool "QCOM Minidump Panic dumps CPU Context"
+	depends on ARM64 && QCOM_MINIDUMP_PANIC_DUMP
+	help
+	  CPU context collection in minidump table on panic.
+
+config QCOM_MINIDUMP_PANIC_MEMORY_INFO
+	bool "QCOM Minidump Panic dumps Memory Info"
+	depends on QCOM_MINIDUMP_PANIC_DUMP
+	help
+	  Memory info collection in minidump table on panic.
+
+config QCOM_MINIDUMP_PANIC_CPUFREQ_INFO
+	bool "QCOM Minidump Panic dumps Cpufreq Info"
+	depends on QCOM_MINIDUMP_PANIC_DUMP
+	help
+	  Cpufreq info collection in minidump table on panic.
+
+config QCOM_MINIDUMP_PANIC_KTASK_STACK
+	bool "QCOM Minidump Panic dumps Kernel Task Stack"
+	depends on QCOM_MINIDUMP_PANIC_DUMP && DETECT_HUNG_TASK
+	help
+	  Kernel task call stack dump in minidump table on panic.
+
+config QCOM_MINIDUMP_PSTORE
+	bool "QCOM Minidump Pstore dumps Support"
+	depends on ARM64 && QCOM_MINIDUMP
+	help
+	  Pstore registration in minidump table.
+
+config MINIDUMP_MAX_ENTRIES
+	int "Minidump Maximum num of entries"
+	default 200
+	depends on QCOM_MINIDUMP
+	help
+	  Maximum number of entries for application subsystem in Minidump table.
+
+config QCOM_FSA4480_I2C
+	tristate "Fairchild FSA4480 chip with I2C"
+	select REGMAP_I2C
+	depends on I2C
+	help
+	  Support for the Fairchild FSA4480 IC switch chip controlled via I2C.
+
+config QCOM_WCD_USBSS_I2C
+	tristate "WCD USBSS chip with I2C"
+	select REGMAP
+	depends on I2C
+	help
+	  Support for the WCD939X USBSS IC switch chip controlled via I2C.
+
 source "drivers/soc/qcom/mem_buf/Kconfig"
 source "drivers/soc/qcom/memshare/Kconfig"
 source "drivers/soc/qcom/dcvs/Kconfig"

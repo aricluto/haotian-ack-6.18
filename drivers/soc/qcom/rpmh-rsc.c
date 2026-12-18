@@ -40,7 +40,7 @@
 
 #if IS_ENABLED(CONFIG_IPC_LOGGING)
 #include <linux/ipc_logging.h>
-int rpmh_rsc_is_tcs_completed(struct rsc_drv *drv, int ch);
+static int rpmh_rsc_is_tcs_completed(struct rsc_drv *drv, int ch);
 #endif
 
 #define RSC_DRV_IPC_LOG_SIZE		2

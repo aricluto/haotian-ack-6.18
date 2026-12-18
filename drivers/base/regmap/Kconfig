@@ -91,3 +91,15 @@ config REGMAP_SPI_AVMM
 config REGMAP_FSI
 	tristate
 	depends on FSI
+
+config REGMAP_QTI_DEBUGFS
+	tristate "QTI regmap debugfs support"
+	depends on DEBUG_FS && REGMAP
+	help
+	  Extra QTI debugfs files for regmap register read/write.
+
+config REGMAP_QTI_DEBUGFS_ALLOW_WRITE
+	bool "Allow write to QTI regmap debugfs data"
+	depends on REGMAP_QTI_DEBUGFS
+	help
+	  Allow userspace write access to QTI regmap debugfs data file.
