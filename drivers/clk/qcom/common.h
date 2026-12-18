@@ -4,6 +4,8 @@
 #ifndef __QCOM_CLK_COMMON_H__
 #define __QCOM_CLK_COMMON_H__
 
+#include <linux/reset-controller.h>
+
 struct platform_device;
 struct regmap_config;
 struct clk_regmap;
@@ -35,9 +37,28 @@ struct qcom_cc_driver_data {
 	void (*clk_regs_configure)(struct device *dev, struct regmap *regmap);
 };
 
+
+/**
+ * struct critical_clk_offset - list the critical clks for each clk controller
+ * @offset: offset address for critical clk
+ * @mask: enable mask for critical clk
+ */
+struct critical_clk_offset {
+	unsigned int offset;
+	unsigned int mask;
+};
+
+struct clk_dummy {
+	struct clk_hw hw;
+	struct reset_controller_dev reset;
+	unsigned long rrate;
+};
+
 struct qcom_cc_desc {
 	const struct regmap_config *config;
 	struct clk_regmap **clks;
+	struct critical_clk_offset *critical_clk_en;
+	size_t num_critical_clk;
 	size_t num_clks;
 	const struct qcom_reset_map *resets;
 	size_t num_resets;
@@ -45,6 +66,8 @@ struct qcom_cc_desc {
 	size_t num_gdscs;
 	struct clk_hw **clk_hws;
 	size_t num_clk_hws;
+	struct clk_vdd_class **clk_regulators;
+	size_t num_clk_regulators;
 	const struct qcom_icc_hws_data *icc_hws;
 	size_t num_icc_hws;
 	unsigned int icc_first_node_id;
@@ -88,5 +111,11 @@ extern int qcom_cc_probe(struct platform_device *pdev,
 			 const struct qcom_cc_desc *desc);
 extern int qcom_cc_probe_by_index(struct platform_device *pdev, int index,
 				  const struct qcom_cc_desc *desc);
+void qcom_cc_sync_state(struct device *dev, const struct qcom_cc_desc *desc);
+
+static inline const char *qcom_clk_hw_get_name(const struct clk_hw *hw)
+{
+	return hw->init ? hw->init->name : clk_hw_get_name(hw);
+}
 
 #endif

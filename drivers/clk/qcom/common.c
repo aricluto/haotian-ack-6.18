@@ -14,6 +14,7 @@
 #include <linux/of.h>
 
 #include "common.h"
+#include "vdd-class.h"
 #include "clk-alpha-pll.h"
 #include "clk-branch.h"
 #include "clk-rcg.h"
@@ -337,9 +338,22 @@ int qcom_cc_really_probe(struct device *dev,
 	if (!cc)
 		return -ENOMEM;
 
-	ret = devm_pm_domain_attach_list(dev, NULL, &cc->pd_list);
-	if (ret < 0 && ret != -EEXIST)
+	ret = clk_regulator_init(dev, desc);
+	if (ret)
 		return ret;
+
+	ret = clk_vdd_proxy_vote(dev, desc);
+	if (ret) {
+		clk_regulator_deinit(desc);
+		return ret;
+	}
+
+	ret = devm_pm_domain_attach_list(dev, NULL, &cc->pd_list);
+	if (ret < 0 && ret != -EEXIST) {
+		clk_vdd_proxy_unvote(dev, desc);
+		clk_regulator_deinit(desc);
+		return ret;
+	}
 
 	if (desc->use_rpm) {
 		ret = devm_pm_runtime_enable(dev);
@@ -428,11 +442,21 @@ int qcom_cc_really_probe(struct device *dev,
 
 put_rpm:
 	if (desc->use_rpm)
-		pm_runtime_put(dev);
+		pm_runtime_put_sync(dev);
+	if (ret) {
+		clk_vdd_proxy_unvote(dev, desc);
+		clk_regulator_deinit(desc);
+	}
 
 	return ret;
 }
 EXPORT_SYMBOL_GPL(qcom_cc_really_probe);
+
+void qcom_cc_sync_state(struct device *dev, const struct qcom_cc_desc *desc)
+{
+	clk_vdd_proxy_unvote(dev, desc);
+}
+EXPORT_SYMBOL_GPL(qcom_cc_sync_state);
 
 int qcom_cc_probe(struct platform_device *pdev, const struct qcom_cc_desc *desc)
 {
