@@ -95,3 +95,9 @@ config QTI_QMI_COOLING_DEVICE
 	depends on QCOM_QMI_HELPERS && THERMAL
 	help
 	  Enables remote subsystem cooling devices controlled over QMI.
+
+config QTI_THERMALZONE_CONFIG_DEBUG
+	tristate "QTI Thermal Zone config debug driver"
+	depends on THERMAL && THERMAL_OF && DEBUG_FS
+	help
+	  Enables the debugfs thermal zone configuration snapshot interface.
