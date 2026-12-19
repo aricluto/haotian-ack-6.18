@@ -34,7 +34,7 @@ COMMON_ARGS=(
   CONFIG_ARCH_SUN=y
 )
 
-all_keys=(ashmem sync_fence hw_fence msm_ext_display mmrm synx securemsm touch display graphics dsp camera audio_core rmnet_core rmnet_aps rmnet_offload rmnet_perf rmnet_perf_tether rmnet_sch rmnet_shs rmnet_wlan smem_mailbox wlan_platform rmnet_mem dataipa wlan)
+all_keys=(ashmem sync_fence hw_fence msm_ext_display mmrm synx securemsm touch display graphics dsp camera audio_core rmnet_core rmnet_aps rmnet_offload rmnet_perf rmnet_perf_tether rmnet_sch rmnet_wlan smem_mailbox wlan_platform rmnet_mem dataipa wlan)
 if [ "$#" -gt 0 ]; then
   keys=("$@")
 else
