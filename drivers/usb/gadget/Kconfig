@@ -546,3 +546,13 @@ config USB_F_CDEV
 	tristate "USB serial character device function"
 	help
 	  USB character device gadget function.
+
+config USB_F_QDSS
+	tristate "USB QDSS function"
+	help
+	  USB QDSS gadget function.
+
+config USB_F_GSI
+	tristate "USB GSI function"
+	help
+	  USB GSI gadget function.

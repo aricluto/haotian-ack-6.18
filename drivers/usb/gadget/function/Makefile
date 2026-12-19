@@ -1,4 +1,3 @@
-ccflags-y += -Wno-missing-prototypes
 # SPDX-License-Identifier: GPL-2.0
 #
 # USB peripheral controller drivers
@@ -6,6 +5,8 @@ ccflags-y += -Wno-missing-prototypes
 
 ccflags-y			:= -I$(srctree)/drivers/usb/gadget/
 ccflags-y			+= -I$(srctree)/drivers/usb/gadget/udc/
+ccflags-y			+= -I$(srctree)/include/qcom-vendor
+ccflags-y			+= -Wno-missing-prototypes
 
 # USB Functions
 usb_f_acm-y			:= f_acm.o
@@ -64,3 +65,7 @@ obj-$(CONFIG_USB_F_CCID) += usb_f_ccid.o
 usb_f_cdev-objs := f_cdev.o
 obj-$(CONFIG_USB_F_CDEV) += usb_f_cdev.o
 CFLAGS_f_cdev.o := -Wno-missing-prototypes -Wno-error=missing-prototypes
+usb_f_qdss-y := f_qdss.o u_qdss.o
+obj-$(CONFIG_USB_F_QDSS) += usb_f_qdss.o
+usb_f_gsi-y := f_gsi.o rndis.o
+obj-$(CONFIG_USB_F_GSI) += usb_f_gsi.o
