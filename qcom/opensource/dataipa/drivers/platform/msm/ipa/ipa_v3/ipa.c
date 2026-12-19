@@ -23,6 +23,7 @@
 #include <linux/interrupt.h>
 #include <linux/interconnect.h>
 #include <linux/netdevice.h>
+#include <net/net_namespace.h>
 #include <linux/delay.h>
 #include <linux/msm_gsi.h>
 #include <linux/time.h>
@@ -77,6 +78,34 @@
 #include "ipa_opt_log.h"
 
 #define IPA_SUSPEND_BUSY_TIMEOUT (msecs_to_jiffies(10))
+
+/*
+ * The upstream 6.18 SCM core dropped these downstream-only helpers. They are
+ * used for optional IPA secure-debug policy and TZ register unlock; failing
+ * them matches the downstream CONFIG_QCOM_SCM=n stubs.
+ */
+static int qcom_scm_get_sec_dump_state(u32 *dump_state)
+{
+	if (dump_state)
+		*dump_state = 0;
+	return -ENODEV;
+}
+
+static int qcom_scm_mem_protect_region_id(phys_addr_t paddr, size_t size)
+{
+	return -ENODEV;
+}
+
+/* 6.18 made init_dummy_netdev() private; reproduce its core for embedded netdev. */
+static void ipa3_init_dummy_netdev(struct net_device *dev)
+{
+	memset(dev, 0, sizeof(*dev));
+	dev->reg_state = NETREG_DUMMY;
+	INIT_LIST_HEAD(&dev->napi_list);
+	set_bit(__LINK_STATE_PRESENT, &dev->state);
+	set_bit(__LINK_STATE_START, &dev->state);
+	dev_net_set(dev, &init_net);
+}
 
 #define DEFAULT_MPM_RING_SIZE_UL 6
 #define DEFAULT_MPM_RING_SIZE_DL 16
@@ -9123,7 +9152,7 @@ static int ipa3_lan_poll(struct napi_struct *napi, int budget)
 static inline void ipa3_enable_napi_netdev(void)
 {
 	if (ipa3_ctx->lan_rx_napi_enable || ipa3_ctx->tx_napi_enable) {
-		init_dummy_netdev(&ipa3_ctx->generic_ndev);
+		ipa3_init_dummy_netdev(&ipa3_ctx->generic_ndev);
 		if(ipa3_ctx->lan_rx_napi_enable) {
 #if (LINUX_VERSION_CODE > KERNEL_VERSION(6, 0, 14))
 			netif_napi_add(
