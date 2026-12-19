@@ -1854,3 +1854,17 @@ config REGULATOR_QCOM_LABIBB
 	  for LCD display panel.
 
 endif
+
+config REGULATOR_PROXY_CONSUMER
+	tristate "Boot time regulator proxy consumer support"
+	help
+	  Library providing boot-time regulator proxy requests and sync_state
+	  based release for hardware that must keep a vote before its real
+	  driver probes.
+
+config REGULATOR_PROXY_CONSUMER_LEGACY
+	bool "Legacy proxy consumer unvoting support"
+	depends on REGULATOR_PROXY_CONSUMER
+	help
+	  Release all proxy votes at late_initcall_sync instead of per-device
+	  sync_state.
