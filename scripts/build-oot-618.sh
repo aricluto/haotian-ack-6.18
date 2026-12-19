@@ -8,7 +8,7 @@
 # /home/aric/h17/gki-7.3/out-oot-618/ (kernel out dir stays untouched).
 #
 # Usage: build-oot-618.sh [module-key ...]
-#   module-key: sync_fence | hw_fence | msm_ext_display | mmrm | synx | securemsm | touch | display | graphics
+#   module-key: sync_fence | hw_fence | msm_ext_display | mmrm | synx | securemsm | touch | display | graphics | dsp
 #   default: build all in dependency order.
 set -euo pipefail
 
@@ -35,7 +35,7 @@ COMMON_ARGS=(
   KCFLAGS="-I$KSRC/include/qcom-vendor"
 )
 
-all_keys=(sync_fence hw_fence msm_ext_display mmrm synx securemsm touch display graphics)
+all_keys=(sync_fence hw_fence msm_ext_display mmrm synx securemsm touch display graphics dsp)
 if [ "$#" -gt 0 ]; then
   keys=("$@")
 else
@@ -52,6 +52,7 @@ declare -A MODDIR=(
   [touch]="$OOT/touch-drivers"
   [display]="$OOT/display-drivers"
   [graphics]="$OOT/graphics-kernel"
+  [dsp]="$OOT/dsp-kernel"
 )
 
 extra_symvers() {
@@ -82,6 +83,8 @@ EXTRA_VARS_FOR() {
       echo "CONFIG_XIAOMI_TOUCH_EXTERNAL=y CONFIG_XIAOMI_TOUCH_SYNA_TCM2=m" ;;
     display)
       echo "DISPLAY_ROOT=$OOT/display-drivers CONFIG_DRM_MSM=m MODNAME=msm_drm" ;;
+    dsp)
+      echo "DSP_ROOT=$OOT/dsp-kernel" ;;
     graphics)
       echo "KGSL_PATH=$OOT/graphics-kernel KERNEL_SRC=$KSRC" ;;
     *)
