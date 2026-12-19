@@ -432,7 +432,7 @@ struct Crash_struct {
 } CrashInfo;
 
 #ifdef CONFIG_BT_HW_SECURE_DISABLE
-int perisec_cnss_bt_hw_disable_check(struct platform_pwr_data *plat_priv)
+static int perisec_cnss_bt_hw_disable_check(struct platform_pwr_data *plat_priv)
 {
 	struct Object client_env;
 	struct Object app_object;
@@ -493,7 +493,7 @@ end:
 	return ret;
 }
 #else
-int perisec_cnss_bt_hw_disable_check(struct platform_pwr_data *plat_priv)
+static int perisec_cnss_bt_hw_disable_check(struct platform_pwr_data *plat_priv)
 {
 	return 0;
 }
@@ -1914,7 +1914,7 @@ free_pdata:
 	return ret;
 }
 
-static int bt_power_remove(struct platform_device *pdev)
+static void bt_power_remove(struct platform_device *pdev)
 {
 	dev_dbg(&pdev->dev, "%s\n", __func__);
 	probe_finished = false;
@@ -1923,7 +1923,6 @@ static int bt_power_remove(struct platform_device *pdev)
 	if (pwr_data->is_ganges_dt)
 		destroy_workqueue(pwr_data->workq);
 	kfree(pwr_data);
-	return 0;
 }
 
 int btpower_register_slimdev(struct device *dev)
@@ -2071,7 +2070,7 @@ static void update_sub_state(int state)
 	pwr_data->sub_state = state;
 }
 
-int power_enable (enum SubSystem SubSystemType)
+static int power_enable (enum SubSystem SubSystemType)
 {
 	int ret;
 
@@ -2112,7 +2111,7 @@ int power_enable (enum SubSystem SubSystemType)
 	return ret;
 }
 
-void send_signal_to_subsystem(int SubSystemType, int state)
+static void send_signal_to_subsystem(int SubSystemType, int state)
 {
 	pwr_data->wrkq_signal_state = state;
 	if (SubSystemType == BLUETOOTH) {
@@ -2132,7 +2131,7 @@ void send_signal_to_subsystem(int SubSystemType, int state)
 	}
 }
 
-int power_disable (enum SubSystem SubSystemType)
+static int power_disable (enum SubSystem SubSystemType)
 {
 	int ret = 0;
 	int ret_mode_state = btpower_get_retenion_mode_state();
@@ -2237,7 +2236,7 @@ static int client_state_notified(int SubSystemType)
 	return 0;
 }
 
-void btpower_register_client(int client, int cmd)
+static void btpower_register_client(int client, int cmd)
 {
 	if (cmd == REG_BT_PID) {
 		pwr_data->reftask_bt = get_current();
@@ -2257,7 +2256,7 @@ void btpower_register_client(int client, int cmd)
 		client_state_notified(UWB);
 }
 
-void log_power_src_val(void)
+static void log_power_src_val(void)
 {
 	int itr = 0;
 
@@ -2277,7 +2276,7 @@ void log_power_src_val(void)
 }
 
 
-int btpower_retenion(enum plt_pwr_state client)
+static int btpower_retenion(enum plt_pwr_state client)
 {
 	int ret;
 	int current_pwr_state = get_pwr_state();
@@ -2319,12 +2318,12 @@ int btpower_retenion(enum plt_pwr_state client)
 	return ret;
 }
 
-int btpower_off(enum plt_pwr_state client)
+static int btpower_off(enum plt_pwr_state client)
 {
 	return power_disable((client == POWER_OFF_BT) ? BLUETOOTH : UWB);
 }
 
-int btpower_on(enum plt_pwr_state client)
+static int btpower_on(enum plt_pwr_state client)
 {
 	int ret = 0;
 	int current_ssr_state = get_sub_state();
@@ -2357,13 +2356,13 @@ int btpower_on(enum plt_pwr_state client)
 	return ret;
 }
 
-int STREAM_TO_UINT32 (struct sk_buff *skb)
+static int STREAM_TO_UINT32 (struct sk_buff *skb)
 {
 	return (skb->data[0] | (skb->data[1] << 8) |
 		(skb->data[2] << 16) | (skb->data[3] << 24));
 }
 
-int btpower_access_ctrl(enum plt_pwr_state request)
+static int btpower_access_ctrl(enum plt_pwr_state request)
 {
 	enum grant_states grant_state = btpower_get_grant_state();
 	enum grant_states grant_pending = btpower_get_grant_pending_state();
@@ -2476,7 +2475,7 @@ static void bt_power_vote(struct work_struct *work)
 	}
 }
 
-int schedule_client_voting(enum plt_pwr_state request)
+static int schedule_client_voting(enum plt_pwr_state request)
 {
 	struct sk_buff *skb;
 	wait_queue_head_t *rsp_wait_q;
@@ -2513,7 +2512,7 @@ int schedule_client_voting(enum plt_pwr_state request)
 	return ret;
 }
 
-int btpower_handle_client_request(unsigned int cmd, int arg)
+static int btpower_handle_client_request(unsigned int cmd, int arg)
 {
 	int ret = -1;
 
@@ -2552,7 +2551,7 @@ int btpower_handle_client_request(unsigned int cmd, int arg)
 	return ret;
 }
 
-int btpower_process_access_req(unsigned int cmd, int req)
+static int btpower_process_access_req(unsigned int cmd, int req)
 {
 	int ret = -1;
 
@@ -2573,7 +2572,7 @@ int btpower_process_access_req(unsigned int cmd, int req)
 	return ret;
 }
 
-char* GetUwbSecondaryCrashReason(enum UwbSecondaryReasonCode reason)
+static char* GetUwbSecondaryCrashReason(enum UwbSecondaryReasonCode reason)
 {
   for(int i =0; i < (int)(sizeof(uwbSecReasonMap)/sizeof(UwbSecondaryReasonMap)); i++)
     if (uwbSecReasonMap[i].reason == reason)
@@ -2582,7 +2581,7 @@ char* GetUwbSecondaryCrashReason(enum UwbSecondaryReasonCode reason)
   return CRASH_REASON_NOT_FOUND;
 }
 
-char* GetUwbPrimaryCrashReason(enum UwbPrimaryReasonCode reason)
+static char* GetUwbPrimaryCrashReason(enum UwbPrimaryReasonCode reason)
 {
   for(int i =0; i < (int)(sizeof(uwbPriReasonMap)/sizeof(UwbPrimaryReasonMap)); i++)
     if (uwbPriReasonMap[i].reason == reason)
@@ -2591,7 +2590,7 @@ char* GetUwbPrimaryCrashReason(enum UwbPrimaryReasonCode reason)
   return CRASH_REASON_NOT_FOUND;
 }
 
-const char *GetSourceSubsystemString(uint32_t source_subsystem)
+static const char *GetSourceSubsystemString(uint32_t source_subsystem)
 {
 	switch (source_subsystem) {
 	case PERI_SS:
@@ -2605,7 +2604,7 @@ const char *GetSourceSubsystemString(uint32_t source_subsystem)
 	}
 }
 
-void fmd_set_sdam_bit(unsigned char arg)
+static void fmd_set_sdam_bit(unsigned char arg)
 {
 	int rc = 0;
 	u8 *buf;
@@ -2650,7 +2649,7 @@ void fmd_set_sdam_bit(unsigned char arg)
 	kfree(buf);
 }
 
-void fmd_reboot_on_usb_detection(unsigned char arg)
+static void fmd_reboot_on_usb_detection(unsigned char arg)
 {
 	int rc = 0;
 	u8 *buf;
@@ -2695,7 +2694,7 @@ void fmd_reboot_on_usb_detection(unsigned char arg)
 	kfree(buf);
 }
 
-void fmd_write_stop_counter(unsigned char arg)
+static void fmd_write_stop_counter(unsigned char arg)
 {
 	int rc = 0;
 	u8 *buf;
@@ -2740,7 +2739,7 @@ void fmd_write_stop_counter(unsigned char arg)
 	kfree(buf);
 }
 
-int perform_fmd_operation(void)
+static int perform_fmd_operation(void)
 {
 	int ret = 0;
 	switch ((enum FmdOperation) fmdStruct.fmdOperation) {
@@ -2812,7 +2811,7 @@ int perform_fmd_operation(void)
 	return ret;
 }
 
-int bt_kernel_panic(char *arg) {
+static int bt_kernel_panic(char *arg) {
 	int ret = 0;
 
 	pr_info("%s\n", __func__);
@@ -3094,7 +3093,7 @@ driver_err:
  *
  * Return: 0 for success
  */
-int bt_aop_send_msg(struct platform_pwr_data *plat_priv, char *mbox_msg)
+static int bt_aop_send_msg(struct platform_pwr_data *plat_priv, char *mbox_msg)
 {
 	int ret = 0;
 	ret = qmp_send(plat_priv->qmp, mbox_msg, BTPOWER_MBOX_MSG_MAX_LEN);
