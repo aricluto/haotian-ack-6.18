@@ -8937,6 +8937,43 @@ static void msm_pcie_get_pinctrl(struct msm_pcie_dev_t *pcie_dev,
 	}
 }
 
+static void msm_pcie_add_address_cells(struct device_node *np, u32 cells)
+{
+	struct property *prop;
+	__be32 *val;
+
+	if (of_property_present(np, "#address-cells"))
+		return;
+
+	prop = kzalloc(sizeof(*prop) + sizeof(*val), GFP_KERNEL);
+	if (!prop)
+		return;
+
+	val = (__be32 *)(prop + 1);
+	*val = cpu_to_be32(cells);
+	prop->name = "#address-cells";
+	prop->length = sizeof(*val);
+	prop->value = val;
+
+	if (of_add_property(np, prop))
+		kfree(prop);
+}
+
+static void msm_pcie_fixup_of_address_cells(struct device_node *rc_np)
+{
+	struct device_node *rp, *ep;
+	u32 cells;
+
+	if (!rc_np || of_property_read_u32(rc_np, "#address-cells", &cells))
+		return;
+
+	for_each_child_of_node(rc_np, rp) {
+		msm_pcie_add_address_cells(rp, cells);
+		for_each_child_of_node(rp, ep)
+			msm_pcie_add_address_cells(ep, cells);
+	}
+}
+
 static int msm_pcie_probe(struct platform_device *pdev)
 {
 	int ret = 0;
@@ -8949,6 +8986,15 @@ static int msm_pcie_probe(struct platform_device *pdev)
 	mutex_lock(&pcie_drv.drv_lock);
 
 	of_node = pdev->dev.of_node;
+
+	/*
+	 * 6.18's OF bus matching requires #address-cells to be present on each
+	 * node crossed by of_translate_dma_address().  The vendor DT omits it
+	 * on pcieN_rp and cnss_pciN and relies on the older inherited-cell
+	 * fallback; without it of_translate_dma_region() returns NULL and
+	 * of_iommu_get_resv_regions() dereferences that NULL.
+	 */
+	msm_pcie_fixup_of_address_cells(of_node);
 
 	ret = of_property_read_u32(of_node, "cell-index", &rc_idx);
 	if (ret) {
