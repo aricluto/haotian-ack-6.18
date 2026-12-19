@@ -149,7 +149,7 @@ for key in "${keys[@]}"; do
     kcflags="$kcflags -Wno-address-of-packed-member -Wno-error=address-of-packed-member -Wno-error=unused-but-set-variable -Wno-error=default-const-init-var-unsafe"
   fi
   case "$key" in
-    rmnet_*|audio_core|spu)
+    rmnet_*|audio_core|spu|securemsm)
       kcflags="$kcflags -Wno-missing-prototypes -Wno-error=missing-prototypes" ;;
   esac
   echo "=== building OOT module: $key ($moddir) ==="
