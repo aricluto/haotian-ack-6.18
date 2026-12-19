@@ -1,3 +1,4 @@
+ccflags-y += -I$(srctree)/include/qcom-vendor
 # SPDX-License-Identifier: GPL-2.0-only
 obj-$(CONFIG_QCOM_MEM_BUF) += mem_buf.o
 mem_buf-y += mem-buf.o

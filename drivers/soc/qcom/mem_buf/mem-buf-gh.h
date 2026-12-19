@@ -8,6 +8,7 @@
 #define MEM_BUF_GH_H
 
 #include <linux/dma-buf.h>
+#include <linux/gunyah/gh_rm_drv.h>
 #include <soc/qcom/mem-buf.h>
 #include <linux/platform_device.h>
 #include <linux/scatterlist.h>
