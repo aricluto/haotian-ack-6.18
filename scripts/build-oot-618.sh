@@ -34,7 +34,7 @@ COMMON_ARGS=(
   CONFIG_ARCH_SUN=y
 )
 
-all_keys=(ashmem sync_fence hw_fence msm_ext_display mmrm synx securemsm touch display graphics dsp camera audio_core smem_mailbox wlan_platform rmnet_mem dataipa wlan)
+all_keys=(ashmem sync_fence hw_fence msm_ext_display mmrm synx securemsm touch display graphics dsp camera audio_core rmnet_core rmnet_aps rmnet_offload rmnet_perf rmnet_perf_tether rmnet_sch rmnet_shs rmnet_wlan smem_mailbox wlan_platform rmnet_mem dataipa wlan)
 if [ "$#" -gt 0 ]; then
   keys=("$@")
 else
@@ -59,6 +59,14 @@ declare -A MODDIR=(
   [smem_mailbox]="$OOT/data-kernel/drivers/smem-mailbox"
   [wlan_platform]="$OOT/wlan/platform"
   [rmnet_mem]="$OOT/datarmnet-ext/mem"
+  [rmnet_core]="$OOT/datarmnet/core"
+  [rmnet_aps]="$OOT/datarmnet-ext/aps"
+  [rmnet_offload]="$OOT/datarmnet-ext/offload"
+  [rmnet_perf]="$OOT/datarmnet-ext/perf"
+  [rmnet_perf_tether]="$OOT/datarmnet-ext/perf_tether"
+  [rmnet_sch]="$OOT/datarmnet-ext/sch"
+  [rmnet_shs]="$OOT/datarmnet-ext/shs"
+  [rmnet_wlan]="$OOT/datarmnet-ext/wlan"
   [dataipa]="$OOT/dataipa/drivers/platform/msm"
   [wlan]="$OOT/wlan/qcacld-3.0"
 )
@@ -109,6 +117,10 @@ EXTRA_VARS_FOR() {
       echo "WLAN_PLATFORM_ROOT=$OOT/wlan/platform" ;;
     rmnet_mem)
       echo "" ;;
+    rmnet_core)
+      echo "DATARMNET_ROOT=$OOT" ;;
+    rmnet_aps|rmnet_offload|rmnet_perf|rmnet_perf_tether|rmnet_sch|rmnet_shs|rmnet_wlan)
+      echo "RMNET_CORE_INC_DIR=$OOT/datarmnet/core" ;;
     dataipa)
       echo "KP_MODULE_ROOT=$OOT/dataipa/drivers/platform/msm" ;;
     wlan)
@@ -133,9 +145,10 @@ for key in "${keys[@]}"; do
   if [ "$key" = "wlan" ]; then
     kcflags="$kcflags -Wno-address-of-packed-member -Wno-error=address-of-packed-member -Wno-error=unused-but-set-variable -Wno-error=default-const-init-var-unsafe"
   fi
-  if [ "$key" = "rmnet_mem" ]; then
-    kcflags="$kcflags -Wno-missing-prototypes -Wno-error=missing-prototypes"
-  fi
+  case "$key" in
+    rmnet_*)
+      kcflags="$kcflags -Wno-missing-prototypes -Wno-error=missing-prototypes" ;;
+  esac
   echo "=== building OOT module: $key ($moddir) ==="
   args=("${COMMON_ARGS[@]}" M="$moddir" $vars KCFLAGS="$kcflags")
   [ -n "$sym" ] && args+=("$sym")
