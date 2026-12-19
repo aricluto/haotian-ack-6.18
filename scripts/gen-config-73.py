@@ -71,6 +71,8 @@ ALLOWED_ADDED_Y = {
         "cfg80211_ops layout identical to qca_cld3 (testmode_cmd/dump slots)",
     "CONFIG_INPUT_FINGERPRINT":
         "menuconfig only gates FINGERPRINT_MI_FP=m; contributes no built-in code",
+    "CONFIG_QCOM_MEM_BUF_GH":
+        "bool sub-option only composes =m mem_buf/mem_buf_dev; Gunyah mem-buf support",
 }
 
 # Symbols that must be =y after bring-up config generation.
