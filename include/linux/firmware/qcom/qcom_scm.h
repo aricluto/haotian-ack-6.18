@@ -27,7 +27,6 @@ extern int qcom_scm_smmu_notify_secure_lut(u64 dev_id, bool secure);
 
 extern int qcom_scm_camera_update_camnoc_qos(uint32_t use_case_id,
 		uint32_t qos_cnt, struct qcom_scm_camera_qos *scm_buf);
-extern int qcom_scm_camera_protect_all(uint32_t protect, uint32_t param);
 extern int qcom_scm_camera_protect_phy_lanes(bool protect, u64 regmask);
 
 struct qcom_scm_hdcp_req {
