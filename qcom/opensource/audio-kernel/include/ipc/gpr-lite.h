@@ -17,6 +17,7 @@
 
 #include <linux/spinlock.h>
 #include <linux/device.h>
+#include <linux/notifier.h>
 #include "soc/audio_mod_devicetable.h"
 #include <bindings/qcom,gpr.h>
 
@@ -285,4 +286,9 @@ int gpr_send_pkt(struct gpr_device *adev, struct gpr_pkt *pkt);
 
 enum gpr_subsys_state gpr_get_modem_state(void);
 enum gpr_subsys_state gpr_get_q6_state(void);
+void gpr_subsys_notif_register(char *client_name, int domain,
+			       struct notifier_block *nb);
+void gpr_subsys_notif_deregister(char *client_name);
+void gpr_set_modem_state(enum gpr_subsys_state state);
+int gpr_set_q6_state(enum gpr_subsys_state state);
 #endif /* __QCOM_GPR_H_ */

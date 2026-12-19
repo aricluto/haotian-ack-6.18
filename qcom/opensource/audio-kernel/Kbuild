@@ -1,4 +1,7 @@
-ifeq ($(CONFIG_ARCH_SUN), y)
+ifeq ($(AUDIO_CORE_ONLY),1)
+	include $(AUDIO_ROOT)/config/haotian_coreauto.conf
+	export INCS += -include $(AUDIO_ROOT)/config/haotian_coreautoconf.h
+else ifeq ($(CONFIG_ARCH_SUN), y)
 	include $(AUDIO_ROOT)/config/sunauto.conf
 	export INCS += -include $(AUDIO_ROOT)/config/sunautoconf.h
 endif
