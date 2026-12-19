@@ -191,6 +191,16 @@ static inline int qcom_scm_qseecom_app_send(u32 app_id,
 int qcom_scm_qtee_invoke_smc(phys_addr_t inbuf, size_t inbuf_size,
 			     phys_addr_t outbuf, size_t outbuf_size,
 			     u64 *result, u64 *response_type);
+int qcom_scm_get_tz_log_feat_id(u64 *version);
+int qcom_scm_get_tz_feat_id_version(u64 feat_id, u64 *version);
+int qcom_scm_register_qsee_log_buf(phys_addr_t buf, size_t len);
+int qcom_scm_query_encrypted_log_feature(u64 *enabled);
+int qcom_scm_query_log_status(u64 *status);
+int qcom_scm_request_encrypted_log(phys_addr_t buf, size_t len,
+				   uint32_t log_id,
+				   bool is_full_tz_logs_supported,
+				   bool is_full_tz_logs_enabled);
+
 int qcom_scm_qtee_callback_response(phys_addr_t buf, size_t buf_size,
 				    u64 *result, u64 *response_type);
 

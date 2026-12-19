@@ -200,3 +200,12 @@ static inline int qcom_scm_remap_error(int err)
 }
 
 #endif
+
+/* QSEE log SCM interface */
+#define QCOM_SCM_SVC_QSEELOG			0x01
+#define QCOM_SCM_QSEELOG_REGISTER		0x06
+#define QCOM_SCM_QUERY_ENCR_LOG_FEAT_ID		0x0b
+#define QCOM_SCM_REQUEST_ENCR_LOG_ID		0x0c
+#define QCOM_SCM_QUERY_LOG_STATUS		0x0F
+#define QCOM_SCM_INFO_GET_FEAT_VERSION_CMD	0x03
+#define QCOM_SCM_FEAT_LOG_ID			0x0a
