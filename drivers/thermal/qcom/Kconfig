@@ -68,3 +68,17 @@ config QTI_DDR_COOLING_DEVICE
 	help
 	  This enables the QTI DDR cooling devices used to place DDR bandwidth
 	  requests under thermally constrained conditions.
+
+config QTI_CPUFREQ_CDEV
+	tristate "QTI CPU frequency cooling device"
+	depends on CPU_FREQ && THERMAL && PM_OPP
+	help
+	  Enables the QTI cpufreq cooling device that limits CPU frequency
+	  through the thermal framework with PM QoS constraints.
+
+config QTI_DEVFREQ_CDEV
+	tristate "QTI Devfreq cooling device"
+	depends on PM_DEVFREQ && THERMAL && PM_OPP
+	help
+	  Enables the QTI devfreq cooling device that limits devfreq frequency
+	  through the thermal framework with PM QoS constraints.
