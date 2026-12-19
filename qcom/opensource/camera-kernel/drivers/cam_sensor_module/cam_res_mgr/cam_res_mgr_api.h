@@ -6,6 +6,7 @@
 #ifndef __CAM_RES_MGR_API_H__
 #define __CAM_RES_MGR_API_H__
 
+#include "cam_gpio_entry.h"
 #include <linux/leds.h>
 
 /**
@@ -55,7 +56,7 @@ void cam_res_mgr_led_trigger_event(struct led_trigger *trig,
  * @return Status of operation. False if not shared, true otherwise.
  */
 bool cam_res_mgr_util_check_if_gpio_is_shared(
-	struct gpio *gpio_tbl, uint8_t size);
+	struct cam_gpio_entry *gpio_tbl, uint8_t size);
 
 /**
  * @brief: Request a gpio
@@ -85,7 +86,7 @@ int cam_res_mgr_gpio_request(struct device *dev, unsigned int gpio,
  * @return Status of operation. Negative in case of error. Zero otherwise.
  */
 void cam_res_mgr_gpio_free_arry(struct device *dev,
-	const struct gpio *array, size_t num);
+	const struct cam_gpio_entry *array, size_t num);
 
 /**
  * @brief: Get GPIO power level

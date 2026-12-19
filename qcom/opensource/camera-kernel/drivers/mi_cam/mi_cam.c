@@ -327,7 +327,7 @@ static long micam_ioctl(struct file *file, unsigned int cmd, unsigned long arg)
 			break;
 		case MI_CAM_SCHED_DISABLE:
 			WRITE_ONCE(micam_dev->enable_feature, 0);
-			del_timer(&micam_dev->crm_wdog);
+			timer_delete(&micam_dev->crm_wdog);
 			pr_info("%s: [MICAM_SCHED] Stop adjust walt!\n", __func__);
 			break;
 		case MI_CAM_SCHED_SET_WDOG:
@@ -426,7 +426,7 @@ static void __exit mi_cam_exit(void)
 	pr_info("%s: [MICAM_SCHED] Close success!\n", __func__);
 #endif
 
-	del_timer_sync(&micam_dev->crm_wdog);
+	timer_delete_sync(&micam_dev->crm_wdog);
 	sysfs_remove_group(&micam_dev->micam_device->kobj, &cam_cpubg_pressure_attr_group);
 	device_destroy(micam_class, micam_dev->dev);
 	class_destroy(micam_class);
