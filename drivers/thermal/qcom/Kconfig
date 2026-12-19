@@ -82,3 +82,16 @@ config QTI_DEVFREQ_CDEV
 	help
 	  Enables the QTI devfreq cooling device that limits devfreq frequency
 	  through the thermal framework with PM QoS constraints.
+
+config QTI_QMI_SENSOR_V2
+	tristate "QTI QMI TS V2 sensor driver"
+	depends on THERMAL_OF
+	select QCOM_QMI_HELPERS
+	help
+	  Enables remote QMI thermal sensor support using the TS v2 service.
+
+config QTI_QMI_COOLING_DEVICE
+	tristate "QTI QMI cooling devices"
+	depends on QCOM_QMI_HELPERS && THERMAL
+	help
+	  Enables remote subsystem cooling devices controlled over QMI.

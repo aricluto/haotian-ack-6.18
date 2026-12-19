@@ -45,4 +45,38 @@ static inline __maybe_unused int qti_update_tz_ops(struct thermal_zone_device *t
 	return 0;
 }
 
+
+static inline __maybe_unused int qti_tz_get_trend(
+				struct thermal_zone_device *tz,
+				const struct thermal_trip *trip,
+				enum thermal_trend *trend)
+{
+	const struct thermal_trip_desc *td;
+	struct thermal_instance *instance;
+	int trip_temp, trip_hyst, temp;
+	bool monitor_trip_only = false;
+
+	if (!tz || !trip)
+		return -EINVAL;
+
+	trip_temp = READ_ONCE(trip->temperature);
+	trip_hyst = READ_ONCE(trip->hysteresis);
+	temp = READ_ONCE(tz->temperature);
+
+	td = container_of(trip, const struct thermal_trip_desc, trip);
+	list_for_each_entry(instance, &td->thermal_instances, trip_node) {
+		if (instance->lower != instance->upper)
+			return -EINVAL;
+		monitor_trip_only = true;
+	}
+
+	if (monitor_trip_only && temp < trip_temp &&
+			(temp > (trip_temp - trip_hyst))) {
+		*trend = THERMAL_TREND_STABLE;
+		return 0;
+	}
+
+	return -EINVAL;
+}
+
 #endif  /* __QTI_THERMAL_ZONE_INTERNAL_H */
