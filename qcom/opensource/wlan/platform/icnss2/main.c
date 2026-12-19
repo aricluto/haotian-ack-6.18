@@ -45,6 +45,23 @@
 #include <linux/soc/qcom/smem_state.h>
 #include <linux/remoteproc.h>
 #include <linux/remoteproc/qcom_rproc.h>
+#include <linux/version.h>
+
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(6, 18, 0)
+/* 6.18 removed the separate early SSR notifier chain; the normal WPSS SSR
+ * notifier is still registered below and carries shutdown recovery state. */
+static inline void *qcom_register_early_ssr_notifier(const char *name,
+						     struct notifier_block *nb)
+{
+	return NULL;
+}
+
+static inline int qcom_unregister_early_ssr_notifier(void *notify,
+						     struct notifier_block *nb)
+{
+	return 0;
+}
+#endif
 #include <linux/soc/qcom/pdr.h>
 #include <linux/remoteproc.h>
 #include <trace/hooks/remoteproc.h>
