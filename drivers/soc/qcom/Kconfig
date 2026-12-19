@@ -252,6 +252,11 @@ config QCOM_SPM
 	  to manage cores, L2 low power modes and to configure the internal
 	  Adaptive Voltage Scaler parameters, where supported.
 
+config QCOM_CPU_PHYS_LOG_MAP
+	tristate "Enable Physical to logical CPU map"
+	help
+	  Qualcomm CPU physical/logical mapping driver.
+
 config QCOM_CPUSS_SLEEP_STATS
 	tristate "Qualcomm Technologies, Inc. (QTI) CPUSS sleep stats driver"
 	depends on DEBUG_FS

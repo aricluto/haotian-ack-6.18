@@ -312,3 +312,9 @@ config MARVELL_PEM_PMU
 	  on Marvell platform.
 
 endmenu
+
+config QCOM_LLCC_PMU
+	tristate "Qualcomm Technologies LLCC PMU"
+	depends on ARCH_QCOM && ARM64
+	help
+	  Support for the Qualcomm LLCC performance monitor unit.
