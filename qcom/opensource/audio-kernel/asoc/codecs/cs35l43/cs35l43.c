@@ -576,7 +576,7 @@ static int wm_adsp_dsp_mode_put(struct snd_kcontrol *kcontrol,
 	else
 		snprintf(ctl_name, SNDRV_CTL_ELEM_ID_NAME_MAXLEN, "%s", "Reinit");
 
-	kctl = snd_soc_card_get_kcontrol_locked(dsp->component->card, ctl_name);
+	kctl = snd_soc_card_get_kcontrol(dsp->component->card, ctl_name);
 
 	if (!kctl) {
 		dev_err(cs35l43->dev, "Can't find kcontrol %s\n", ctl_name);
@@ -2741,7 +2741,7 @@ static int cs35l43_set_dai_fmt(struct snd_soc_dai *codec_dai, unsigned int fmt)
 	dev_dbg(cs35l43->dev, "%s: fmt = 0x%x\n", __func__, fmt);
 
 	switch (fmt & SND_SOC_DAIFMT_MASTER_MASK) {
-	case SND_SOC_DAIFMT_CBS_CFS:
+	case SND_SOC_DAIFMT_CBC_CFC:
 		break;
 	default:
 		dev_warn(cs35l43->dev,
@@ -2901,7 +2901,7 @@ static int cs35l43_pcm_startup(struct snd_pcm_substream *substream,
 
 	dev_dbg(cs35l43->dev, "%s\n", __func__);
 
-	cs35l43_set_dai_fmt(dai, SND_SOC_DAIFMT_CBS_CFS|SND_SOC_DAIFMT_DSP_A);
+	cs35l43_set_dai_fmt(dai, SND_SOC_DAIFMT_CBC_CFC|SND_SOC_DAIFMT_DSP_A);
 	if (substream->runtime)
 		return snd_pcm_hw_constraint_list(substream->runtime, 0,
 				SNDRV_PCM_HW_PARAM_RATE, &cs35l43_constraints);
@@ -3828,4 +3828,4 @@ int mievent_report(unsigned int eventid, const char *value,
 MODULE_DESCRIPTION("ASoC CS35L43 driver");
 MODULE_AUTHOR("David Rhodes, Cirrus Logic Inc, <david.rhodes@cirrus.com>");
 MODULE_LICENSE("GPL");
-MODULE_IMPORT_NS(FW_CS_DSP);
+MODULE_IMPORT_NS("FW_CS_DSP");

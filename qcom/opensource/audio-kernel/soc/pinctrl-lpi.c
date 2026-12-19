@@ -9,6 +9,9 @@
 #include <linux/module.h>
 #include <linux/of.h>
 #include <linux/pinctrl/pinconf-generic.h>
+#ifndef PIN_CONFIG_OUTPUT
+#define PIN_CONFIG_OUTPUT PIN_CONFIG_OUTPUT_ENABLE
+#endif
 #include <linux/pinctrl/pinconf.h>
 #include <linux/pinctrl/pinmux.h>
 #include <linux/platform_device.h>
@@ -512,14 +515,14 @@ static int lpi_gpio_get(struct gpio_chip *chip, unsigned int pin)
 	return value;
 }
 
-static void lpi_gpio_set(struct gpio_chip *chip, unsigned int pin, int value)
+static int lpi_gpio_set(struct gpio_chip *chip, unsigned int pin, int value)
 {
 	struct lpi_gpio_state *state = gpiochip_get_data(chip);
 	unsigned long config;
 
 	config = pinconf_to_config_packed(PIN_CONFIG_OUTPUT, value);
 
-	lpi_config_set(state->ctrl, pin, &config, 1);
+	return lpi_config_set(state->ctrl, pin, &config, 1);
 }
 
 static int lpi_notifier_service_cb(struct notifier_block *this,
@@ -922,7 +925,7 @@ err_io:
 	return ret;
 }
 
-static int lpi_pinctrl_remove(struct platform_device *pdev)
+static void lpi_pinctrl_remove(struct platform_device *pdev)
 {
 	struct lpi_gpio_state *state = platform_get_drvdata(pdev);
 
@@ -935,7 +938,7 @@ static int lpi_pinctrl_remove(struct platform_device *pdev)
 	mutex_destroy(&state->core_hw_vote_lock);
 	mutex_destroy(&state->slew_access_lock);
 
-	return 0;
+	return;
 }
 
 static const struct of_device_id lpi_pinctrl_of_match[] = {

@@ -1513,12 +1513,12 @@ static int lpass_cdc_probe(struct platform_device *pdev)
 	return 0;
 }
 
-static int lpass_cdc_remove(struct platform_device *pdev)
+static void lpass_cdc_remove(struct platform_device *pdev)
 {
 	struct lpass_cdc_priv *priv = dev_get_drvdata(&pdev->dev);
 
 	if (!priv)
-		return -EINVAL;
+		return;
 
 	if (priv->lpass_cdc_proc_entry)
 		proc_remove(priv->lpass_cdc_proc_entry);
@@ -1528,7 +1528,7 @@ static int lpass_cdc_remove(struct platform_device *pdev)
 	mutex_destroy(&priv->io_lock);
 	mutex_destroy(&priv->clk_lock);
 	mutex_destroy(&priv->vote_lock);
-	return 0;
+	return;
 }
 
 #ifdef CONFIG_PM

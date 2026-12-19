@@ -845,7 +845,7 @@ static int wcd9xxx_irq_probe(struct platform_device *pdev)
 	return ret;
 }
 
-static int wcd9xxx_irq_remove(struct platform_device *pdev)
+static void wcd9xxx_irq_remove(struct platform_device *pdev)
 {
 	struct irq_domain *domain;
 	struct wcd9xxx_irq_drv_data *data;
@@ -853,7 +853,7 @@ static int wcd9xxx_irq_remove(struct platform_device *pdev)
 	domain = irq_find_host(pdev->dev.of_node);
 	if (unlikely(!domain)) {
 		pr_err("%s: domain is NULL", __func__);
-		return -EINVAL;
+		return;
 	}
 	data = (struct wcd9xxx_irq_drv_data *)domain->host_data;
 	data->irq = 0;
@@ -863,7 +863,7 @@ static int wcd9xxx_irq_remove(struct platform_device *pdev)
 	irq_domain_remove(data->domain);
 	kfree(data);
 
-	return 0;
+	return;
 }
 
 static const struct of_device_id of_match[] = {

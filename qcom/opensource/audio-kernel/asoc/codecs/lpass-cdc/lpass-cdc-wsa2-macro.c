@@ -196,7 +196,7 @@ static int lpass_cdc_wsa2_macro_core_vote(void *handle, bool enable);
 static int lpass_cdc_wsa2_macro_hw_params(struct snd_pcm_substream *substream,
 			       struct snd_pcm_hw_params *params,
 			       struct snd_soc_dai *dai);
-static int lpass_cdc_wsa2_macro_get_channel_map(struct snd_soc_dai *dai,
+static int lpass_cdc_wsa2_macro_get_channel_map(const struct snd_soc_dai *dai,
 				unsigned int *tx_num, unsigned int *tx_slot,
 				unsigned int *rx_num, unsigned int *rx_slot);
 static int lpass_cdc_wsa2_macro_mute_stream(struct snd_soc_dai *dai, int mute, int stream);
@@ -831,7 +831,7 @@ static int lpass_cdc_wsa2_macro_hw_params(struct snd_pcm_substream *substream,
 	return 0;
 }
 
-static int lpass_cdc_wsa2_macro_get_channel_map(struct snd_soc_dai *dai,
+static int lpass_cdc_wsa2_macro_get_channel_map(const struct snd_soc_dai *dai,
 				unsigned int *tx_num, unsigned int *tx_slot,
 				unsigned int *rx_num, unsigned int *rx_slot)
 {
@@ -4159,7 +4159,7 @@ reg_macro_fail:
 	return ret;
 }
 
-static int lpass_cdc_wsa2_macro_remove(struct platform_device *pdev)
+static void lpass_cdc_wsa2_macro_remove(struct platform_device *pdev)
 {
 	struct lpass_cdc_wsa2_macro_priv *wsa2_priv;
 	u16 count = 0;
@@ -4167,7 +4167,7 @@ static int lpass_cdc_wsa2_macro_remove(struct platform_device *pdev)
 	wsa2_priv = dev_get_drvdata(&pdev->dev);
 
 	if (!wsa2_priv)
-		return -EINVAL;
+		return;
 
 	if (wsa2_priv->tcdev)
 		thermal_cooling_device_unregister(wsa2_priv->tcdev);
@@ -4181,7 +4181,7 @@ static int lpass_cdc_wsa2_macro_remove(struct platform_device *pdev)
 	lpass_cdc_unregister_macro(&pdev->dev, WSA2_MACRO);
 	mutex_destroy(&wsa2_priv->mclk_lock);
 	mutex_destroy(&wsa2_priv->swr_clk_lock);
-	return 0;
+	return;
 }
 
 static const struct of_device_id lpass_cdc_wsa2_macro_dt_match[] = {
