@@ -584,6 +584,16 @@ skip_req_fw:
 	 * device transitioning into MHI READY state
 	 */
 	if (fw_load_type == MHI_FW_LOAD_FBC) {
+		/*
+		 * TME images (Peach amss20.bin) carry the SBL at the front;
+		 * the BHIe table must start after that SBL prefix.
+		 */
+		if (mhi_cntrl->tme_supported_image &&
+		    fw_sz > mhi_cntrl->sbl_size) {
+			fw_data += mhi_cntrl->sbl_size;
+			fw_sz -= mhi_cntrl->sbl_size;
+		}
+
 		ret = mhi_alloc_bhie_table(mhi_cntrl, &mhi_cntrl->fbc_image, fw_sz);
 		if (ret) {
 			release_firmware(firmware);
