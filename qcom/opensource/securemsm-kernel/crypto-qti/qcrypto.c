@@ -666,7 +666,7 @@ static void qcrypto_ce_set_bus(struct crypto_engine *pengine,
 
 static void qcrypto_bw_reaper_timer_callback(struct timer_list *data)
 {
-	struct crypto_engine *pengine = from_timer(pengine, data,
+	struct crypto_engine *pengine = timer_container_of(pengine, data,
 		bw_reaper_timer);
 
 	schedule_work(&pengine->bw_reaper_ws);
@@ -1342,7 +1342,7 @@ static void _qcrypto_remove_engine(struct crypto_engine *pengine)
 
 	cancel_work_sync(&pengine->bw_reaper_ws);
 	cancel_work_sync(&pengine->bw_allocate_ws);
-	del_timer_sync(&pengine->bw_reaper_timer);
+	timer_delete_sync(&pengine->bw_reaper_timer);
 
 	if (pengine->icc_path)
 		icc_put(pengine->icc_path);
@@ -1365,7 +1365,7 @@ static void _qcrypto_remove_engine(struct crypto_engine *pengine)
 	}
 }
 
-static int _qcrypto_remove(struct platform_device *pdev)
+static void _qcrypto_remove(struct platform_device *pdev)
 {
 	struct crypto_engine *pengine;
 	struct crypto_priv *cp;
@@ -1373,7 +1373,7 @@ static int _qcrypto_remove(struct platform_device *pdev)
 	pengine = platform_get_drvdata(pdev);
 
 	if (!pengine)
-		return 0;
+		return;
 	cp = pengine->pcp;
 	mutex_lock(&cp->engine_lock);
 	_qcrypto_remove_engine(pengine);
@@ -1381,7 +1381,7 @@ static int _qcrypto_remove(struct platform_device *pdev)
 	if (pengine->qce)
 		qce_close(pengine->qce);
 	kfree_sensitive(pengine);
-	return 0;
+	return;
 }
 
 static int _qcrypto_check_aes_keylen(struct crypto_priv *cp, unsigned int len)
@@ -5308,7 +5308,7 @@ static int _qcrypto_engine_in_use(struct crypto_engine *pengine)
 
 static void _qcrypto_do_suspending(struct crypto_engine *pengine)
 {
-	del_timer_sync(&pengine->bw_reaper_timer);
+	timer_delete_sync(&pengine->bw_reaper_timer);
 	qcrypto_ce_set_bus(pengine, false);
 }
 
