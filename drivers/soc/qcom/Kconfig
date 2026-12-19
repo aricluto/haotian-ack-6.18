@@ -588,3 +588,18 @@ config QSEE_IPC_IRQ_BRIDGE
 	depends on QCOM_RPROC_COMMON
 	help
 	  Qualcomm QSEE IPC interrupt bridge driver.
+
+config SPS
+	tristate "SPS support"
+	help
+	  Smart Peripheral Switch (SPS) DMA engine support.
+
+config SPS_SUPPORT_BAMDMA
+	bool "SPS supports BAM DMA"
+	depends on SPS
+	default y
+
+config SPS_SUPPORT_NDP_BAM
+	bool "SPS supports NDP BAM"
+	depends on SPS
+	default y
