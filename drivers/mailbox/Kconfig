@@ -391,3 +391,8 @@ config RISCV_SBI_MPXY_MBOX
 	  If unsure say N.
 
 endif
+
+config MSM_QMP
+	tristate "QTI Mailbox Protocol(QMP)"
+	help
+	  QTI Mailbox Protocol mailbox driver.
