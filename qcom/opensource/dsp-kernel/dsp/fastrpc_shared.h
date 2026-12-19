@@ -940,6 +940,18 @@ struct fastrpc_dspsignal {
 	int state;
 };
 
+void fastrpc_channel_ctx_put(struct fastrpc_channel_ctx *cctx);
+void fastrpc_update_gctx(struct fastrpc_channel_ctx *cctx, int flag);
+void fastrpc_lowest_capacity_corecount(struct device *dev, struct fastrpc_channel_ctx *cctx);
+int fastrpc_init_privileged_gids(struct device *dev, char *prop_name,
+						struct gid_list *gidlist);
+int fastrpc_setup_service_locator(struct fastrpc_channel_ctx *cctx, char *client_name,
+					char *service_name, char *service_path, int spd_session);
+void fastrpc_register_wakeup_source(struct device *dev,
+	const char *client_name, struct wakeup_source **device_wake_source);
+int fastrpc_mmap_remove_ssr(struct fastrpc_channel_ctx *cctx);
+void fastrpc_queue_pd_status(struct fastrpc_user *fl, int domain, int status, int sessionid);
+
 int fastrpc_transport_send(struct fastrpc_channel_ctx *cctx, void *rpc_msg, uint32_t rpc_msg_size);
 int fastrpc_transport_init(void);
 void fastrpc_transport_deinit(void);

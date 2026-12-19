@@ -17,18 +17,6 @@
 #include <linux/soc/qcom/pdr.h>
 #include <linux/delay.h>
 
-void fastrpc_channel_ctx_put(struct fastrpc_channel_ctx *cctx);
-void fastrpc_update_gctx(struct fastrpc_channel_ctx *cctx, int flag);
-void fastrpc_lowest_capacity_corecount(struct device *dev, struct fastrpc_channel_ctx *cctx);
-int fastrpc_init_privileged_gids(struct device *dev, char *prop_name,
-						struct gid_list *gidlist);
-int fastrpc_setup_service_locator(struct fastrpc_channel_ctx *cctx, char *client_name,
-					char *service_name, char *service_path, int spd_session);
-void fastrpc_register_wakeup_source(struct device *dev,
-	const char *client_name, struct wakeup_source **device_wake_source);
-int fastrpc_mmap_remove_ssr(struct fastrpc_channel_ctx *cctx);
-void fastrpc_queue_pd_status(struct fastrpc_user *fl, int domain, int status, int sessionid);
-
 struct fastrpc_channel_ctx* get_current_channel_ctx(struct device *dev)
 {
 	return dev_get_drvdata(dev->parent);
