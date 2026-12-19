@@ -1,9 +1,16 @@
 # SPDX-License-Identifier: GPL-2.0-only
 
+ifeq ($(M),)
+IPA_TRACE_ROOT = $(srctree)/$(src)
+DATARMNET_MEM_INC = $(srctree)/$(src)/../../../../../datarmnet-ext/mem
+else
+IPA_TRACE_ROOT = $(M)/ipa
+DATARMNET_MEM_INC = $(M)/../../../../datarmnet-ext/mem
+endif
 ccflags-y += \
-	-DIPA_TRACE_INCLUDE_PATH=$(srctree)/$(src)/ipa_v3 \
-	-DRNDIS_TRACE_INCLUDE_PATH=$(srctree)/$(src)/ipa_clients \
-	-I$(srctree)/$(src)/../../../../../datarmnet-ext/mem
+	-DIPA_TRACE_INCLUDE_PATH=$(IPA_TRACE_ROOT)/ipa_v3 \
+	-DRNDIS_TRACE_INCLUDE_PATH=$(IPA_TRACE_ROOT)/ipa_clients \
+	-I$(DATARMNET_MEM_INC)
 
 ipam-y += \
 	ipa_rm.o ipa_rm_dependency_graph.o ipa_rm_peers_list.o ipa_rm_resource.o ipa_rm_inactivity_timer.o \

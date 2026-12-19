@@ -5,6 +5,9 @@ else
 DATAIPADRVTOP = $(M)
 endif
 
+subdir-ccflags-y += -Wno-missing-prototypes -Wno-unused-but-set-parameter
+LINUXINCLUDE += -I$(DATAIPADRVTOP)/../../../../datarmnet-ext/mem
+
 #MSMs - GKI
 ifeq ($(CONFIG_ARCH_LAHAINA), y)
 LINUXINCLUDE    += -include $(srctree)/techpack/dataipa/config/dataipa.h
