@@ -582,3 +582,9 @@ config QCOM_UBWC_CONFIG
 	  (UBWC) engines across various IP blocks, which need to be initialized
 	  with coherent configuration data. This module functions as a single
 	  source of truth for that information.
+
+config QSEE_IPC_IRQ_BRIDGE
+	tristate "QSEE IPC IRQ bridge"
+	depends on QCOM_RPROC_COMMON
+	help
+	  Qualcomm QSEE IPC interrupt bridge driver.

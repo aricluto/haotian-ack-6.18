@@ -77,3 +77,4 @@ wcd_usbss_i2c-y += wcd-usbss-regmap.o wcd-usbss-tables.o wcd-usbss-utils.o wcd93
 obj-$(CONFIG_IPC_LOGGING) += ipc_logging/
 obj-$(CONFIG_GH_TLMM_VM_MEM_ACCESS) += gh_tlmm_vm_mem_access.o
 obj-$(CONFIG_QTI_QTEE_SHMBRIDGE) += qtee_shmbridge.o
+obj-$(CONFIG_QSEE_IPC_IRQ_BRIDGE) += qsee_ipc_irq_bridge.o
