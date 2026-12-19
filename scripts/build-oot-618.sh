@@ -34,7 +34,7 @@ COMMON_ARGS=(
   CONFIG_ARCH_SUN=y
 )
 
-all_keys=(ashmem sync_fence hw_fence msm_ext_display mmrm synx securemsm touch display graphics dsp camera smem_mailbox wlan_platform rmnet_mem dataipa wlan)
+all_keys=(ashmem sync_fence hw_fence msm_ext_display mmrm synx securemsm touch display graphics dsp camera audio_core smem_mailbox wlan_platform rmnet_mem dataipa wlan)
 if [ "$#" -gt 0 ]; then
   keys=("$@")
 else
@@ -54,6 +54,7 @@ declare -A MODDIR=(
   [graphics]="$OOT/graphics-kernel"
   [dsp]="$OOT/dsp-kernel"
   [camera]="$OOT/camera-kernel"
+  [audio_core]="$OOT/audio-kernel"
   [mhi]="$OOT/mhi-host/host"
   [smem_mailbox]="$OOT/data-kernel/drivers/smem-mailbox"
   [wlan_platform]="$OOT/wlan/platform"
@@ -94,6 +95,8 @@ EXTRA_VARS_FOR() {
       echo "DISPLAY_ROOT=$OOT/display-drivers CONFIG_DRM_MSM=m MODNAME=msm_drm" ;;
     camera)
       echo "CAMERA_KERNEL_ROOT=$OOT/camera-kernel KERNEL_ROOT=$KSRC MODNAME=camera" ;;
+    audio_core)
+      echo "AUDIO_ROOT=$OOT/audio-kernel AUDIO_CORE_ONLY=1 MODNAME=audio_core" ;;
     dsp)
       echo "DSP_ROOT=$OOT/dsp-kernel" ;;
     graphics)
