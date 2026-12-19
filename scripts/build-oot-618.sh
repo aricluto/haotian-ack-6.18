@@ -104,7 +104,7 @@ EXTRA_VARS_FOR() {
     camera)
       echo "CAMERA_KERNEL_ROOT=$OOT/camera-kernel KERNEL_ROOT=$KSRC MODNAME=camera" ;;
     audio_core)
-      echo "AUDIO_ROOT=$OOT/audio-kernel AUDIO_CORE_ONLY=1 MODNAME=audio_core" ;;
+      echo "AUDIO_ROOT=$OOT/audio-kernel AUDIO_CORE_ONLY=1 KERNEL_SRC=$KSRC MODNAME=audio_core" ;;
     dsp)
       echo "DSP_ROOT=$OOT/dsp-kernel" ;;
     graphics)
@@ -146,7 +146,7 @@ for key in "${keys[@]}"; do
     kcflags="$kcflags -Wno-address-of-packed-member -Wno-error=address-of-packed-member -Wno-error=unused-but-set-variable -Wno-error=default-const-init-var-unsafe"
   fi
   case "$key" in
-    rmnet_*)
+    rmnet_*|audio_core)
       kcflags="$kcflags -Wno-missing-prototypes -Wno-error=missing-prototypes" ;;
   esac
   echo "=== building OOT module: $key ($moddir) ==="
