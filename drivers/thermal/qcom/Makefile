@@ -9,3 +9,4 @@ obj-$(CONFIG_QCOM_LMH)		+= lmh.o
 obj-$(CONFIG_QTI_BCL_PMIC5) += bcl_pmic5.o
 bcl_pmic5-y += qti_bcl_pmic5.o qti_bcl_stats.o
 obj-$(CONFIG_QTI_BCL_SOC_DRIVER) += bcl_soc.o
+obj-$(CONFIG_QTI_DDR_COOLING_DEVICE) += ddr_cdev.o
