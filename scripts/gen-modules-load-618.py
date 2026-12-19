@@ -63,7 +63,7 @@ import tempfile
 ROOT = "/home/aric/h17/gki-7.3"
 DEFAULT_OUT = os.path.join(ROOT, "out-gki-bringup-618")
 DEFAULT_STAGING = os.path.join(ROOT, "out-images-618", "staging")
-DEFAULT_GOLDEN = "/home/aric/h17/neoteric/device/xiaomi/haotian-kernel"
+DEFAULT_GOLDEN = "/home/aric/haotian-backup/tree-2026-12-19/device/xiaomi/haotian-kernel"
 DEFAULT_SRC = os.path.join(ROOT, "kernel-6.18")
 DEFAULT_OOT = os.path.join(ROOT, "out-oot-618")
 LLVM_STRIP = "/home/aric/h17/neoteric/prebuilts/clang/host/linux-x86/clang-r596125/bin/llvm-strip"
