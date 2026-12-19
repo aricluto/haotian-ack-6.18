@@ -82,6 +82,13 @@ config ARM_SCMI_QUIRKS
 	  depending on the SCMI firmware advertised versions and/or machine
 	  compatibles.
 
+config QTI_SCMI_VENDOR_PROTOCOL
+	tristate "Qualcomm SCMI vendor protocol"
+	depends on ARM_SCMI_PROTOCOL
+	help
+	  Qualcomm SCMI vendor protocol (0x80) used by PMU, LLCC and
+	  other Qualcomm vendor clients.
+
 source "drivers/firmware/arm_scmi/transports/Kconfig"
 source "drivers/firmware/arm_scmi/vendors/imx/Kconfig"
 
