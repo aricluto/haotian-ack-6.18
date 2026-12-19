@@ -585,6 +585,13 @@ def main():
         shutil.copytree(src_etc, os.path.join(staging, part, "etc"),
                         dirs_exist_ok=True)
 
+    # Android init reads system_dlkm properties before zygote starts.
+    # Haotian's vendor API predates automatic memfd selection in libcutils.
+    # This GKI has CONFIG_MEMFD_CREATE=y and no /dev/ashmem device.
+    prop_path = os.path.join(staging, "system_dlkm", "etc", "build.prop")
+    with open(prop_path, "a", encoding="utf-8") as prop:
+        prop.write("\nsys.use_memfd=true\n")
+
     dir_for = {
         "vendor_ramdisk": vrdir,
         "vendor_dlkm": vddir,

@@ -1017,6 +1017,13 @@ def verify_all(args):
             if not os.path.isfile(os.path.join(sd_moddir, req)):
                 die("system_dlkm image missing lib/modules/%s/%s" %
                     (sd_release, req))
+        with open(os.path.join(sd_extract, "etc", "build.prop"),
+                  encoding="utf-8") as prop:
+            values = re.findall(r"^[ \t]*sys\.use_memfd[ \t]*=(.*)$",
+                                prop.read(), re.MULTILINE)
+        if [v.strip() for v in values] != ["true"]:
+            die("expected exactly one sys.use_memfd=true in system_dlkm")
+        log("[PASS] system_dlkm/etc/build.prop enables sys.use_memfd")
         sd_ko = [f for f in os.listdir(sd_moddir) if f.endswith(".ko")]
         log("size=%d B, erofs fsck=PASS dump=PASS, files=%d, release=%s, "
             "ko=%d, modules.load=present" %
