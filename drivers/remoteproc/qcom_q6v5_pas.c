@@ -1258,6 +1258,10 @@ static void qcom_pas_unassign_memory_region(struct qcom_pas *pas)
 		return;
 
 	for (offset = 0; offset < pas->region_assign_count; ++offset) {
+		if (!pas->region_assign_phys[offset] ||
+		    !pas->region_assign_size[offset])
+			continue;
+
 		perm.vmid = QCOM_SCM_VMID_HLOS;
 		perm.perm = QCOM_SCM_PERM_RW;
 
