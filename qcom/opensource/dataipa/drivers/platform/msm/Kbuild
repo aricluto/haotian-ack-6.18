@@ -1,5 +1,9 @@
 # SPDX-License-Identifier: GPL-2.0-only
+ifeq ($(M),)
 DATAIPADRVTOP = $(srctree)/$(src)
+else
+DATAIPADRVTOP = $(M)
+endif
 
 #MSMs - GKI
 ifeq ($(CONFIG_ARCH_LAHAINA), y)
