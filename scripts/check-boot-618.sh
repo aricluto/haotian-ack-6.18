@@ -19,6 +19,7 @@ echo "$dir"
 # Keep only relevant diagnostics. Preserve the first crash before ring buffer rollover.
 timeout 125 "${device[@]}" logcat -b all -v threadtime -e 'Failed to create ashmem|FATAL EXCEPTION IN SYSTEM PROCESS|Exit zygote because|SensorEventConnection|fastrpc_wait_for_secure_device|CSLGetHwInfo|num_sensors=|>>> .*camera.provider|>>> .*sensors-service|wm_set_keyguard_shown|boot_progress_enable_screen' adbd:S "*:V" >"$dir/events.txt" &
 capture=$!
+trap 'kill "$capture" 2>/dev/null || true' EXIT
 for sample in {1..12}; do
     timeout 8 "${device[@]}" shell '
         uname -r
@@ -35,3 +36,4 @@ for sample in {1..12}; do
     sleep 10
 done
 wait "$capture" || [[ $? == 124 ]]
+trap - EXIT
