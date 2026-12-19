@@ -42,6 +42,14 @@ import tempfile
 ROOT = "/home/aric/h17/gki-7.3"
 SRC = os.path.join(ROOT, "kernel-6.18")
 OUT = os.path.join(ROOT, "out-gki-bringup-618")
+OOT_DIR = os.path.join(ROOT, "out-oot-618")
+EXCLUDE_MODULES = {
+    "coresight.ko",
+    "coresight-funnel.ko",
+    "coresight-replicator.ko",
+    "coresight-etm4x.ko",
+    "coresight-trbe.ko",
+}
 KERNEL_IMAGE = os.path.join(OUT, "arch/arm64/boot/Image")
 STAGING = os.path.join(ROOT, "out-images-618", "staging")
 IMAGES = os.path.join(ROOT, "out-images-618")
@@ -56,7 +64,14 @@ PARTITION_LIMIT = 100663296
 UNPACK_BOOTIMG = "/usr/bin/unpack_bootimg"
 MKBOOTIMG = "/usr/bin/mkbootimg"
 AVBTOOL = "/usr/bin/avbtool"
-MKFS_EROFS = "/usr/bin/mkfs.erofs"
+MKFS_EROFS = "/home/aric/h17/neoteric/prebuilts/kernel-build-tools/linux-x86/bin/mkfs.erofs"
+# Android's mkfs.erofs supports --file-contexts/--mount-point (host
+# /usr/bin/mkfs.erofs does not). These stock AOSP outputs provide the
+# exact plat/vendor file_contexts for system_dlkm and vendor_dlkm.
+FILE_CONTEXTS_SOURCES = (
+    "/home/aric/h17/neoteric/out/target/product/haotian/system/etc/selinux/plat_file_contexts",
+    "/home/aric/h17/neoteric/out/target/product/haotian/vendor/etc/selinux/vendor_file_contexts",
+)
 MKE2FS = "/usr/bin/mke2fs"
 LZ4 = "/usr/bin/lz4"
 CPIO = "/usr/bin/cpio"
@@ -534,16 +549,54 @@ def build_vendor_boot_image(workdir, vendor_boot_out, staging_vrdir):
             "original_cmdline": opt_val(tokens, "--vendor_cmdline", "")}
 
 
-def build_erofs_image(src_dir, image_out, label):
+def verify_erofs_selinux(image, path, expected_label):
+    """Ensure the image inode carries a real SELinux xattr label."""
+    r = run([DUMP_EROFS, "--path=" + path, image])
+    out = r.stdout.decode("utf-8", "replace")
+    m = re.search(r"Xattr size:\s*(\d+)", out)
+    if not m or int(m.group(1)) <= 0:
+        die("%s: %s has Xattr size=%s (expected SELinux xattr)" %
+            (os.path.basename(image), path,
+             m.group(1) if m else "missing"))
+    with open(image, "rb") as f:
+        blob = f.read()
+    if expected_label.encode() not in blob:
+        die("%s: expected SELinux label %s not found in image" %
+            (os.path.basename(image), expected_label))
+    log("  selinux %s: %s (Xattr size=%s)" %
+        (path, expected_label, m.group(1)))
+
+
+def make_merged_file_contexts(workdir):
+    merged = os.path.join(workdir, "file_contexts")
+    chunks = []
+    for src in FILE_CONTEXTS_SOURCES:
+        if not os.path.isfile(src):
+            die("missing SELinux file_contexts source: " + src)
+        with open(src, "r", errors="replace") as f:
+            data = f.read()
+        if data and not data.endswith("\n"):
+            data += "\n"
+        chunks.append(data)
+    if not chunks:
+        die("empty SELinux file_contexts sources")
+    with open(merged, "w") as f:
+        f.write("".join(chunks))
+    return merged
+
+
+def build_erofs_image(src_dir, image_out, label, mount_point, file_contexts):
     if os.path.exists(image_out):
         os.unlink(image_out)
     run([MKFS_EROFS, "-d0", "-T", "0", "--all-root", "-L", label,
-         image_out, src_dir])
+         "-zlz4hc", "--mount-point=" + mount_point,
+         "--file-contexts=" + file_contexts, image_out, src_dir])
     size = os.path.getsize(image_out)
     if size <= 0:
         die("empty erofs image: " + image_out)
-    log("%-16s: size=%d B (erofs label=%s)" %
-        (os.path.basename(image_out), size, label))
+    log("%-16s: size=%d B (erofs label=%s, mount=%s, selinux=%s)" %
+        (os.path.basename(image_out), size, label, mount_point,
+         os.path.basename(MKFS_EROFS)))
     return size
 
 
@@ -581,8 +634,11 @@ def pack_all(args):
 
         boot_ctx = build_boot_image(KERNEL_IMAGE, work, boot_out)
         vb_ctx = build_vendor_boot_image(work, vb_out, vrdir)
-        vd_size = build_erofs_image(vddir, vd_out, "vendor_dlkm")
-        sd_size = build_erofs_image(sddir, sd_out, "system_dlkm")
+        merged_fc = make_merged_file_contexts(work)
+        vd_size = build_erofs_image(vddir, vd_out, "vendor_dlkm",
+                                    "/vendor_dlkm", merged_fc)
+        sd_size = build_erofs_image(sddir, sd_out, "system_dlkm",
+                                    "/system_dlkm", merged_fc)
         return {"boot": boot_ctx, "vendor_boot": vb_ctx,
                 "vendor_dlkm_size": vd_size, "system_dlkm_size": sd_size,
                 "fs": fs}
@@ -920,6 +976,10 @@ def verify_all(args):
         log("size=%d B, erofs fsck=PASS dump=PASS, files=%d, ko=%d, "
             "modules.load=present" %
             (vd_size, len(vd_efiles), len(vd_ko)))
+        verify_erofs_selinux(vd_img, "/lib/modules/modules.load",
+                             "vendor_file")
+        verify_erofs_selinux(vd_img, "/etc/build.prop",
+                             "vendor_configs_file")
 
         # ---------------- system_dlkm.img ----------------
         log("\n-- system_dlkm.img --")
@@ -961,6 +1021,12 @@ def verify_all(args):
         log("size=%d B, erofs fsck=PASS dump=PASS, files=%d, release=%s, "
             "ko=%d, modules.load=present" %
             (sd_size, len(sd_efiles), sd_release, len(sd_ko)))
+        verify_erofs_selinux(sd_img, "/lib/modules/modules.load",
+                             "system_dlkm_file")
+        verify_erofs_selinux(sd_img, "/lib/modules/%s/modules.load" %
+                             sd_release, "system_dlkm_file")
+        verify_erofs_selinux(sd_img, "/etc/build.prop",
+                             "system_dlkm_file")
 
         # ---------------- combined modules.load topology check ----------------
         log("\n-- modules.load topology/dependency validation --")
@@ -987,11 +1053,15 @@ def verify_all(args):
             die("modules.load duplicate entries: %s" %
                 stats["duplicates"][:10])
         total_mods = sum(stats["modules"].values())
-        total_built = len(glob.glob(os.path.join(OUT, "**", "*.ko"),
-                                    recursive=True))
+        in_tree_kos = [p for p in glob.glob(os.path.join(OUT, "**", "*.ko"), recursive=True)
+                       if os.path.basename(p) not in EXCLUDE_MODULES]
+        oot_kos = ([p for p in glob.glob(os.path.join(OOT_DIR, "**", "*.ko"), recursive=True)
+                    if os.path.basename(p) not in EXCLUDE_MODULES]
+                   if os.path.isdir(OOT_DIR) else [])
+        total_built = len(in_tree_kos) + len(oot_kos)
         if total_mods != total_built:
-            die("modules.load total %d != built .ko count %d" %
-                (total_mods, total_built))
+            die("modules.load total %d != built .ko count %d (in_tree=%d, oot=%d)" %
+                (total_mods, total_built, len(in_tree_kos), len(oot_kos)))
         log("vendor_ramdisk=%d system_dlkm=%d vendor_dlkm=%d total=%d" %
             (stats["modules"]["vendor_ramdisk"],
              stats["modules"]["system_dlkm"],

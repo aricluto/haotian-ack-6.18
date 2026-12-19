@@ -40,11 +40,15 @@ Every partition's modules.load is a deterministic Kahn topological sort
   * all modules share the build's vermagic/utsrelease
   * every modinfo dependency has a Module.symvers provider
 
-modules.{dep,alias,softdep} are produced with depmod and Android path
-normalized to the 6.6.163 golden format:
-  vendor_ramdisk -> /lib/modules/<name>.ko
-  system_dlkm    -> /system_dlkm/lib/modules/<name>.ko
-  vendor_dlkm    -> /vendor_dlkm/lib/modules/<name>.ko
+modules.{dep,alias,softdep} are produced with depmod and Android runtime
+path normalized for Toybox `modprobe -d DIR`:
+  vendor_ramdisk -> /lib/modules/<name>.ko (first-stage ramdisk path)
+  system_dlkm    -> relative <name>.ko under /system_dlkm/lib/modules/<release>
+                    (matching stock 6.6.118 runtime layout)
+  vendor_dlkm    -> /vendor/lib/modules/<name>.ko\n                    (stock runtime symlink -> /vendor_dlkm/lib/modules)
+Cross-partition dependencies are omitted from modules.dep because they are
+already loaded by an earlier partition; Toybox modprobe resolves every
+modules.dep token literally and does not skip already-loaded modules.
 """
 import argparse
 import glob
@@ -61,13 +65,22 @@ DEFAULT_OUT = os.path.join(ROOT, "out-gki-bringup-618")
 DEFAULT_STAGING = os.path.join(ROOT, "out-images-618", "staging")
 DEFAULT_GOLDEN = "/home/aric/h17/neoteric/device/xiaomi/haotian-kernel"
 DEFAULT_SRC = os.path.join(ROOT, "kernel-6.18")
+DEFAULT_OOT = os.path.join(ROOT, "out-oot-618")
+LLVM_STRIP = "/home/aric/h17/neoteric/prebuilts/clang/host/linux-x86/clang-r596125/bin/llvm-strip"
+EXCLUDE_MODULES = {
+    "coresight.ko",
+    "coresight-funnel.ko",
+    "coresight-replicator.ko",
+    "coresight-etm4x.ko",
+    "coresight-trbe.ko",
+}
 
 PARTITIONS = ("vendor_ramdisk", "system_dlkm", "vendor_dlkm")
 LOAD_NAMES = ("vendor_ramdisk", "system_dlkm", "vendor_dlkm")
 PREFIX = {
     "vendor_ramdisk": "/lib/modules",
     "system_dlkm": "/system_dlkm/lib/modules",
-    "vendor_dlkm": "/vendor_dlkm/lib/modules",
+    "vendor_dlkm": "/vendor/lib/modules",
 }
 GOLDEN_SUBDIR = {
     "vendor_ramdisk": "",
@@ -271,6 +284,8 @@ def main():
     ap.add_argument("--staging", default=DEFAULT_STAGING)
     ap.add_argument("--golden", default=DEFAULT_GOLDEN)
     ap.add_argument("--src", default=DEFAULT_SRC)
+    ap.add_argument("--oot-dir", default=DEFAULT_OOT)
+    ap.add_argument("--no-strip", action="store_true")
     ags = ap.parse_args()
 
     out = os.path.abspath(ags.out)
@@ -313,14 +328,37 @@ def main():
     if not ko_paths:
         die("no .ko files found under " + out)
     built = {}
+    excluded_seen = []
     for p in ko_paths:
         f = os.path.basename(p)
+        if f in EXCLUDE_MODULES:
+            excluded_seen.append(f)
+            continue
         if f in built:
             die("duplicate .ko basename: %s (%s and %s)" % (f, built[f], p))
         built[f] = p
+
+    oot_set = set()
+    oot_dir = os.path.abspath(ags.oot_dir) if ags.oot_dir else ""
+    if oot_dir and os.path.isdir(oot_dir):
+        for p in sorted(glob.glob(os.path.join(oot_dir, "**", "*.ko"), recursive=True)):
+            f = os.path.basename(p)
+            if f in EXCLUDE_MODULES:
+                excluded_seen.append(f)
+                continue
+            if f in built:
+                die("duplicate .ko basename between in-tree and OOT: %s (%s and %s)" % (f, built[f], p))
+            built[f] = p
+            oot_set.add(f)
+
     built_set = set(built)
 
     symvers_count, symvers_providers = parse_symvers(os.path.join(out, "Module.symvers"))
+    if oot_dir and os.path.isdir(oot_dir):
+        for sv in sorted(glob.glob(os.path.join(oot_dir, "**", "Module.symvers"), recursive=True)):
+            c, provs = parse_symvers(sv)
+            symvers_count += c
+            symvers_providers |= provs
 
     # ---- parse modinfo for every module ----
     hard_deps = {}
@@ -400,6 +438,8 @@ def main():
     gki_core = set()
     unmapped_cfg = []
     for f in sorted(built_set):
+        if f in oot_set:
+            continue
         syms = mapper.configs_for_ko(out, built[f])
         if not syms:
             unmapped_cfg.append(f)
@@ -533,6 +573,18 @@ def main():
     for d in (vrdir, vddir, sddir, sdver):
         os.makedirs(d, exist_ok=True)
 
+    # Preserve stock /etc metadata (build.prop, NOTICE, fs_config*) in the
+    # dlkm images; they are otherwise absent because staging only carries
+    # generated modules/metadata.
+    skeleton = os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                            "dlkm-skeleton")
+    for part in ("vendor_dlkm", "system_dlkm"):
+        src_etc = os.path.join(skeleton, part, "etc")
+        if not os.path.isdir(src_etc):
+            die("missing stock dlkm etc skeleton: " + src_etc)
+        shutil.copytree(src_etc, os.path.join(staging, part, "etc"),
+                        dirs_exist_ok=True)
+
     dir_for = {
         "vendor_ramdisk": vrdir,
         "vendor_dlkm": vddir,
@@ -541,6 +593,12 @@ def main():
     for p in PARTITIONS:
         for m in orders[p]:
             shutil.copy2(built[m], os.path.join(dir_for[p], m))
+        if not ags.no_strip and os.path.isfile(LLVM_STRIP) and orders[p]:
+            staged_kos = [os.path.join(dir_for[p], m) for m in orders[p]]
+            r = subprocess.run([LLVM_STRIP, "--strip-debug"] + staged_kos,
+                               stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+            if r.returncode != 0:
+                die("llvm-strip failed in %s (%d): %s" % (p, r.returncode, r.stderr.strip()))
 
     # modules.load files (Android init format: .ko suffix)
     with open(os.path.join(vrdir, "modules.load"), "w") as f:
@@ -549,14 +607,15 @@ def main():
     with open(os.path.join(vddir, "modules.load"), "w") as f:
         for m in orders["vendor_dlkm"]:
             f.write(m + "\n")
-    # system_dlkm: flat /system_dlkm/lib/modules/modules.load (with .ko,
-    # matching golden 6.6.163) plus versioned modules.load without suffix.
+    # system_dlkm: flat /system_dlkm/lib/modules/modules.load (kept for the
+    # image/pack verifier) plus versioned modules.load with .ko suffix,
+    # matching the flat .ko files and stock 6.6.118 runtime layout.
     with open(os.path.join(sddir, "modules.load"), "w") as f:
         for m in orders["system_dlkm"]:
             f.write(m + "\n")
     with open(os.path.join(sdver, "modules.load"), "w") as f:
         for m in orders["system_dlkm"]:
-            f.write(m[:-3] + "\n")
+            f.write(m + "\n")
 
     # vendor_dlkm blocklist from golden (if available)
     golden_blocklist = os.path.join(golden, "vendor_dlkm/modules.blocklist")
@@ -628,7 +687,6 @@ def main():
     def prefixed_parts_allowed(part):
         """Partitions whose modules may appear as deps of this partition."""
         return set(PARTITIONS[:PARTITIONS.index(part) + 1])
-
     md_header = "# Aliases extracted from modules themselves."
     sd_header = "# Soft dependencies extracted from modules themselves."
     if alias_lines and alias_lines[0].startswith("#"):
@@ -639,9 +697,13 @@ def main():
     metadata_stats = {}
     for p in PARTITIONS:
         pdir = dir_for[p]
-        # modules.dep: own partition entries, dependency paths rewritten to
-        # the Android absolute path of each dependency's partition.
+        # modules.dep: own-partition entries only. Dependencies from earlier
+        # partitions are already loaded and must not be referenced via paths
+        # absent at runtime (e.g. /lib/modules after switch_root). Toybox
+        # modprobe -d DIR resolves relative entries against DIR; stock
+        # system_dlkm uses relative paths inside the versioned directory.
         out_dep = []
+        relative_paths = (p == "system_dlkm")
         for target in sorted(sets[p], key=lambda m: m):
             toks = []
             for d in depmap[target]:
@@ -649,9 +711,13 @@ def main():
                 if part_of[d] not in allowed:
                     die("internal: dep %s of %s outside allowed partitions" %
                         (d, target))
-                toks.append(PREFIX[part_of[d]] + "/" + d)
-            out_dep.append("%s/%s:%s" % (PREFIX[p], target,
-                                         (" " + " ".join(toks)) if toks else ""))
+                if part_of[d] != p:
+                    # Earlier-partition dependency: already loaded.
+                    continue
+                toks.append(d if relative_paths else PREFIX[p] + "/" + d)
+            target_tok = target if relative_paths else PREFIX[p] + "/" + target
+            out_dep.append("%s:%s" % (target_tok,
+                                       (" " + " ".join(toks)) if toks else ""))
         with open(os.path.join(pdir, "modules.dep"), "w") as f:
             f.write("\n".join(out_dep) + ("\n" if out_dep else ""))
 
@@ -705,7 +771,9 @@ def main():
     print("staging         : %s" % staging)
     print("utsrelease      : %s" % release)
     print("golden          : %s" % golden)
-    print("built .ko       : %d" % len(built_set))
+    print("built .ko       : %d (oot=%d, excluded=%d, stripped=%s)" %
+          (len(built_set), len(oot_set), len(excluded_seen),
+           "yes" if (not ags.no_strip and os.path.isfile(LLVM_STRIP)) else "no"))
     print("Module.symvers  : %d symbols, %d module providers" %
           (symvers_count, len(symvers_providers)))
     print("dependency edges: hard=%d pre-softdep=%d" %
