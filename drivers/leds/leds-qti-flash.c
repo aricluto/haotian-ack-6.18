@@ -1654,7 +1654,7 @@ sysfs_fail:
  * @param  fnode: torch node
  * @return None
  */
-void filte_available_current_value(struct flash_node_data *fnode)
+static void filte_available_current_value(struct flash_node_data *fnode)
 {
 	int index = 0;
 	for(index = 0; index < fnode->custom_max_cur.num_current; index++) {
@@ -1678,7 +1678,7 @@ void filte_available_current_value(struct flash_node_data *fnode)
  * @param  currents: custom max current info
  * @return None
  */
-void sort_with_time(struct custom_max_current *currents)
+static void sort_with_time(struct custom_max_current *currents)
 {
 	int i;
 	for(i = 1; i < currents->num_current; i++) {
@@ -1703,7 +1703,7 @@ void sort_with_time(struct custom_max_current *currents)
  *         node: device tree node
  * @return None
  */
-void get_custom_max_current(struct flash_node_data *fnode, struct device_node *node)
+static void get_custom_max_current(struct flash_node_data *fnode, struct device_node *node)
 {
 	int rc, count;
 	u32 val;
@@ -1956,7 +1956,7 @@ static int qti_flash_led_register_device(struct qti_flash_led *led,
 
 		scnprintf(buffer, sizeof(buffer), "hw_strobe_gpio%d", i);
 		rc = devm_gpio_request_one(&led->pdev->dev,
-				led->hw_strobe_gpio[i], GPIOF_DIR_OUT,
+				led->hw_strobe_gpio[i], GPIOF_OUT_INIT_LOW,
 				buffer);
 		if (rc < 0) {
 			pr_err("Failed to acquire gpio rc = %d\n", rc);
