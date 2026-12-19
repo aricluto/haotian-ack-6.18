@@ -1680,7 +1680,7 @@ int msm_gpio_mpm_wake_set(unsigned int gpio, bool enable)
 
 	if (!msm_pinctrl_data)
 		return -ENODEV;
-	if (gpio >= msm_pinctrl_data->soc->ngpio)
+	if (gpio >= msm_pinctrl_data->soc->ngpios)
 		return -EINVAL;
 
 	g = &msm_pinctrl_data->soc->groups[gpio];
