@@ -63,6 +63,9 @@ ALLOWED_ADDED_Y = {
         "bool sub-option only composes =m drm_display_helper.ko (HDCP helpers)",
     "CONFIG_DRM_DISPLAY_DSC_HELPER":
         "bool sub-option only composes =m drm_display_helper.ko (DSC helpers)",
+    "CONFIG_FW_LOADER_USER_HELPER_FALLBACK":
+        "firmware sysfs fallback must be active before init writes the sysctl; "
+        "q6v5_pas early probes otherwise fail -ENOENT (ADSP/CDSP/SOCCP)",
 }
 
 # Symbols that must be =y after bring-up config generation.
