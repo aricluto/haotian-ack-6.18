@@ -603,3 +603,5 @@ config SPS_SUPPORT_NDP_BAM
 	bool "SPS supports NDP BAM"
 	depends on SPS
 	default y
+
+source "drivers/soc/qcom/tmecom/Kconfig"

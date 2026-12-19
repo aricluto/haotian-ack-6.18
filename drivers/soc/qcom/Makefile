@@ -79,3 +79,4 @@ obj-$(CONFIG_GH_TLMM_VM_MEM_ACCESS) += gh_tlmm_vm_mem_access.o
 obj-$(CONFIG_QTI_QTEE_SHMBRIDGE) += qtee_shmbridge.o
 obj-$(CONFIG_QSEE_IPC_IRQ_BRIDGE) += qsee_ipc_irq_bridge.o
 obj-$(CONFIG_SPS) += sps/
+obj-$(CONFIG_MSM_TMECOM_QMP) += tmecom/
