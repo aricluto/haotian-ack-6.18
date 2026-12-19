@@ -643,3 +643,8 @@ config QCOM_WATCHDOG_WAKEUP_ENABLE
 	depends on QCOM_WDT_CORE
 	bool "Qualcomm Watchdog wakeup enable"
 	default y
+
+config QCOM_ADSP_SLEEPMON
+	tristate "Qualcomm ADSP sleep monitor driver"
+	help
+	  ADSP sleep monitor driver.
