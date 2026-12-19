@@ -993,3 +993,9 @@ config INPUT_STPMIC1_ONKEY
 	  module will be called stpmic1_onkey.
 
 endif
+
+config INPUT_QCOM_HV_HAPTICS
+	tristate "QTI High Voltage Haptics support"
+	depends on MFD_SPMI_PMIC
+	help
+	  High voltage haptics peripheral on Qualcomm PMICs.
