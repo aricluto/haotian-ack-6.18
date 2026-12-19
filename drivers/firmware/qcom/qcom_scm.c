@@ -17,6 +17,16 @@
 #include <linux/firmware/qcom/qcom_scm.h>
 #include <soc/qcom/qcom_scm_vendor.h>
 #include <linux/firmware/qcom/qcom_tzmem.h>
+#if IS_ENABLED(CONFIG_GH_RM_DRV)
+#include <linux/gunyah/gh_rm_drv.h>
+#else
+static inline bool gh_rm_needs_scm_assign(u64 *src,
+					  const struct qcom_scm_vmperm *newvm,
+					  unsigned int dest_cnt)
+{
+	return true;
+}
+#endif
 #include <linux/idr.h>
 #include <linux/init.h>
 #include <linux/interconnect.h>
@@ -605,7 +615,7 @@ int qcom_scm_pas_init_image(u32 peripheral, const void *metadata, size_t size,
 		.args[0] = peripheral,
 		.owner = ARM_SMCCC_OWNER_SIP,
 	};
-	struct qcom_scm_res res;
+	struct qcom_scm_res res = { 0 };
 
 	/*
 	 * During the scm call memory protection will be enabled for the meta
@@ -621,8 +631,13 @@ int qcom_scm_pas_init_image(u32 peripheral, const void *metadata, size_t size,
 	 */
 	mdata_buf = dma_alloc_coherent(__scm->dev, size, &mdata_phys,
 				       GFP_KERNEL);
-	if (!mdata_buf)
+	if (!mdata_buf) {
+		dev_err(__scm->dev,
+			"PAS init image metadata alloc failed: peripheral=%u size=%zu dma_mask=0x%llx\n",
+			peripheral, size,
+			(unsigned long long)dma_get_mask(__scm->dev));
 		return -ENOMEM;
+	}
 
 	memcpy(mdata_buf, metadata, size);
 
@@ -643,6 +658,13 @@ disable_clk:
 	qcom_scm_clk_disable();
 
 out:
+	if (ret || res.result[0]) {
+		dev_err(__scm->dev,
+			"PAS init image failed: peripheral=%u size=%zu phys=%pa ret=%d result=%lld\n",
+			peripheral, size, &mdata_phys, ret,
+			(long long)res.result[0]);
+	}
+
 	if (ret < 0 || !ctx) {
 		dma_free_coherent(__scm->dev, size, mdata_buf, mdata_phys);
 	} else if (ctx) {
@@ -1373,6 +1395,9 @@ int qcom_scm_assign_mem(phys_addr_t mem_addr, size_t mem_sz,
 	__le32 *src;
 	int ret, i, b;
 	u64 srcvm_bits = *srcvm;
+
+	if (!gh_rm_needs_scm_assign(srcvm, newvm, dest_cnt))
+		return 0;
 
 	src_sz = hweight64(srcvm_bits) * sizeof(*src);
 	mem_to_map_sz = sizeof(*mem_to_map);
@@ -2713,6 +2738,11 @@ static int qcom_scm_probe(struct platform_device *pdev)
 	ret = clk_set_rate(scm->core_clk, INT_MAX);
 	if (ret)
 		return ret;
+
+	ret = dma_set_mask_and_coherent(&pdev->dev, DMA_BIT_MASK(64));
+	if (ret)
+		return dev_err_probe(&pdev->dev, ret,
+				     "failed to set 64-bit DMA mask\n");
 
 	ret = of_reserved_mem_device_init(scm->dev);
 	if (ret && ret != -ENODEV)

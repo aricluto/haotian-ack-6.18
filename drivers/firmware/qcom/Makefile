@@ -3,6 +3,8 @@
 # Makefile for the linux kernel.
 #
 
+ccflags-y += -I$(srctree)/include/qcom-vendor
+
 obj-$(CONFIG_QCOM_SCM)		+= qcom-scm.o
 qcom-scm-objs += qcom_scm.o qcom_scm-smc.o qcom_scm-legacy.o
 # QCOM_SCM selects QCOM_TZMEM; fold tzmem into qcom-scm to avoid a circular
