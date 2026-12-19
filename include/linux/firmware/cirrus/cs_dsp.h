@@ -243,6 +243,8 @@ void cs_dsp_halo_wdt_expire(struct cs_dsp *dsp);
 void cs_dsp_init_debugfs(struct cs_dsp *dsp, struct dentry *debugfs_root);
 void cs_dsp_cleanup_debugfs(struct cs_dsp *dsp);
 
+int cs_dsp_load_coeff(struct cs_dsp *dsp, const struct firmware *firmware,
+		      const char *file);
 int cs_dsp_coeff_write_acked_control(struct cs_dsp_coeff_ctl *ctl, unsigned int event_id);
 int cs_dsp_coeff_write_ctrl(struct cs_dsp_coeff_ctl *ctl, unsigned int off,
 			    const void *buf, size_t len);

@@ -1,8 +1,11 @@
 # SPDX-License-Identifier: GPL-2.0-only
 
 config FW_CS_DSP
-	tristate
+	tristate "Cirrus Logic cs_dsp firmware loader"
 	default n
+	help
+	  Shared Cirrus Logic DSP firmware loader used by CS35Lxx and
+	  related smart amplifier/codec drivers.
 
 config FW_CS_DSP_KUNIT_TEST_UTILS
 	tristate
