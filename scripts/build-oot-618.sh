@@ -8,7 +8,7 @@
 # /home/aric/h17/gki-7.3/out-oot-618/ (kernel out dir stays untouched).
 #
 # Usage: build-oot-618.sh [module-key ...]
-#   module-key: ashmem | sync_fence | hw_fence | msm_ext_display | mmrm | synx | securemsm | touch | display | graphics | dsp | camera
+#   module-key: ashmem | sync_fence | hw_fence | msm_ext_display | mmrm | synx | securemsm | touch | display | graphics | dsp | camera | mhi | smem_mailbox | wlan_platform | rmnet_mem | dataipa | wlan
 #   default: build all in dependency order.
 set -euo pipefail
 
@@ -32,10 +32,9 @@ COMMON_ARGS=(
   ARCH=arm64 LLVM=1 LLVM_IAS=1 CC="$CC_ARG"
   O="$KOUT"
   CONFIG_ARCH_SUN=y
-  KCFLAGS="-I$KSRC/include/qcom-vendor"
 )
 
-all_keys=(ashmem sync_fence hw_fence msm_ext_display mmrm synx securemsm touch display graphics dsp camera)
+all_keys=(ashmem sync_fence hw_fence msm_ext_display mmrm synx securemsm touch display graphics dsp camera mhi smem_mailbox wlan_platform rmnet_mem dataipa wlan)
 if [ "$#" -gt 0 ]; then
   keys=("$@")
 else
@@ -55,6 +54,12 @@ declare -A MODDIR=(
   [graphics]="$OOT/graphics-kernel"
   [dsp]="$OOT/dsp-kernel"
   [camera]="$OOT/camera-kernel"
+  [mhi]="$OOT/mhi-host/host"
+  [smem_mailbox]="$OOT/data-kernel/drivers/smem-mailbox"
+  [wlan_platform]="$OOT/wlan/platform"
+  [rmnet_mem]="$OOT/datarmnet-ext/mem"
+  [dataipa]="$OOT/dataipa/drivers/platform/msm"
+  [wlan]="$OOT/wlan/qcacld-3.0"
 )
 
 extra_symvers() {
@@ -93,6 +98,18 @@ EXTRA_VARS_FOR() {
       echo "DSP_ROOT=$OOT/dsp-kernel" ;;
     graphics)
       echo "KGSL_PATH=$OOT/graphics-kernel KERNEL_SRC=$KSRC" ;;
+    mhi)
+      echo "CONFIG_MHI_BUS=m" ;;
+    smem_mailbox)
+      echo "SMEM_MAILBOX_ROOT=$OOT/data-kernel/drivers/smem-mailbox" ;;
+    wlan_platform)
+      echo "WLAN_PLATFORM_ROOT=$OOT/wlan/platform CONFIG_PCIE_QCOM_ECAM=y" ;;
+    rmnet_mem)
+      echo "" ;;
+    dataipa)
+      echo "KP_MODULE_ROOT=$OOT/dataipa/drivers/platform/msm" ;;
+    wlan)
+      echo "WLAN_ROOT=$OOT/wlan/qcacld-3.0 WLAN_PROFILE=peach_v2 DYNAMIC_SINGLE_CHIP=peach_v2 MODNAME=qca_cld3_peach_v2 DEVNAME=peach_v2 CONFIG_IPA_OUT_OF_TREE=y CONFIG_QCA_CLD_WLAN_PROFILE=sun_gki_peach-v2 CONFIG_QCA_WIFI_ISOC=0 CONFIG_QCA_WIFI_2_0=1 CONFIG_QCA_CLD_WLAN=m" ;;
     *)
       echo "ERROR: unknown module key '$1'" >&2; exit 2 ;;
   esac
@@ -109,8 +126,18 @@ for key in "${keys[@]}"; do
   mkdir -p "$STAGE/$key"
   vars=$(EXTRA_VARS_FOR "$key")
   sym=$(extra_symvers || true)
+  kcflags="-I$KSRC/include/qcom-vendor"
+  if [ "$key" = "wlan_platform" ]; then
+    kcflags="$kcflags -DCONFIG_PCIE_QCOM_ECAM=1"
+  fi
+  if [ "$key" = "wlan" ]; then
+    kcflags="$kcflags -Wno-address-of-packed-member -Wno-error=address-of-packed-member -Wno-error=unused-but-set-variable -Wno-error=default-const-init-var-unsafe"
+  fi
+  if [ "$key" = "rmnet_mem" ]; then
+    kcflags="$kcflags -Wno-missing-prototypes -Wno-error=missing-prototypes"
+  fi
   echo "=== building OOT module: $key ($moddir) ==="
-  args=("${COMMON_ARGS[@]}" M="$moddir" $vars)
+  args=("${COMMON_ARGS[@]}" M="$moddir" $vars KCFLAGS="$kcflags")
   [ -n "$sym" ] && args+=("$sym")
   make -C "$KSRC" "${args[@]}" -j"$JOBS" modules
   # stage artifacts
