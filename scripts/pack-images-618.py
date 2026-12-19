@@ -69,8 +69,8 @@ MKFS_EROFS = "/home/aric/h17/neoteric/prebuilts/kernel-build-tools/linux-x86/bin
 # /usr/bin/mkfs.erofs does not). These stock AOSP outputs provide the
 # exact plat/vendor file_contexts for system_dlkm and vendor_dlkm.
 FILE_CONTEXTS_SOURCES = (
-    "/home/aric/h17/neoteric/out/target/product/haotian/system/etc/selinux/plat_file_contexts",
-    "/home/aric/h17/neoteric/out/target/product/haotian/vendor/etc/selinux/vendor_file_contexts",
+    "/home/aric/h17/neoteric/out/soong/.intermediates/system/sepolicy/contexts/plat_file_contexts/android_common/plat_file_contexts",
+    "/home/aric/h17/neoteric/out/soong/.intermediates/system/sepolicy/contexts/vendor_file_contexts/android_common/haotian/vendor_file_contexts",
 )
 MKE2FS = "/usr/bin/mke2fs"
 LZ4 = "/usr/bin/lz4"
