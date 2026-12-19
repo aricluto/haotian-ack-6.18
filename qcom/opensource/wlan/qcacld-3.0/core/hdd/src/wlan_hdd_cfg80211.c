@@ -25530,6 +25530,19 @@ int wlan_hdd_cfg80211_register(struct wiphy *wiphy)
 	int ret;
 
 	hdd_enter();
+
+	/*
+	 * 6.18 validates that NAN-capable wiphys advertise at least 2.4 GHz
+	 * in nan_supported_bands; older host drivers never populated it.
+	 */
+	if (wiphy->interface_modes & BIT(NL80211_IFTYPE_NAN)) {
+		wiphy->nan_supported_bands |= BIT(NL80211_BAND_2GHZ);
+		if (wiphy->bands[NL80211_BAND_5GHZ])
+			wiphy->nan_supported_bands |= BIT(NL80211_BAND_5GHZ);
+		if (wiphy->bands[NL80211_BAND_6GHZ])
+			wiphy->nan_supported_bands |= BIT(NL80211_BAND_6GHZ);
+	}
+
 	ret = wiphy_register(wiphy);
 	/* Register our wiphy dev with cfg80211 */
 	if (ret < 0) {
