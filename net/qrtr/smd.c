@@ -76,7 +76,6 @@ static int qcom_smd_qrtr_probe(struct rpmsg_device *rpdev)
 	qdev->channel = rpdev->ept;
 	qdev->dev = &rpdev->dev;
 	qdev->ep.xmit = qcom_smd_qrtr_send;
-	qdev->ep.in_thread = true;
 
 	rc = of_property_read_u32(rpdev->dev.of_node, "qcom,net-id", &net_id);
 	if (rc)

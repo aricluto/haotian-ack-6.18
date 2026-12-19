@@ -472,9 +472,7 @@ int qrtr_endpoint_post(struct qrtr_endpoint *ep, const void *data, size_t len)
 	if (len == 0 || len & 3)
 		return -EINVAL;
 
-	skb = __netdev_alloc_skb(NULL, len,
-				 (ep->in_thread ? GFP_KERNEL : GFP_ATOMIC) |
-				 __GFP_NOWARN);
+	skb = __netdev_alloc_skb(NULL, len, GFP_ATOMIC | __GFP_NOWARN);
 	if (!skb)
 		return -ENOMEM;
 
@@ -651,27 +649,35 @@ static void qrtr_hello_work(struct work_struct *work)
 	struct sockaddr_qrtr to = {AF_QIPCRTR, node->nid, QRTR_PORT_CTRL};
 	struct qrtr_ctrl_pkt *pkt;
 	struct sk_buff *skb;
+	bool send;
 	int rc;
 
-	if (!node->ep) {
-		qrtr_node_release(node);
+	mutex_lock(&node->ep_lock);
+	send = node->ep != NULL;
+	mutex_unlock(&node->ep_lock);
+	if (!send)
 		return;
-	}
 
 	skb = qrtr_alloc_ctrl_packet(&pkt, GFP_KERNEL);
 	if (!skb) {
-		schedule_delayed_work(&node->hello_work, msecs_to_jiffies(100));
+		mutex_lock(&node->ep_lock);
+		if (node->ep)
+			schedule_delayed_work(&node->hello_work,
+					      msecs_to_jiffies(100));
+		mutex_unlock(&node->ep_lock);
 		return;
 	}
 
 	pkt->cmd = cpu_to_le32(QRTR_TYPE_HELLO);
 	rc = qrtr_node_enqueue(node, skb, QRTR_TYPE_HELLO, &from, &to);
 	if (rc) {
-		schedule_delayed_work(&node->hello_work, msecs_to_jiffies(100));
+		mutex_lock(&node->ep_lock);
+		if (node->ep)
+			schedule_delayed_work(&node->hello_work,
+					      msecs_to_jiffies(100));
+		mutex_unlock(&node->ep_lock);
 		return;
 	}
-
-	qrtr_node_release(node);
 }
 
 /**
@@ -730,7 +736,6 @@ int qrtr_endpoint_register(struct qrtr_endpoint *ep, unsigned int net_id,
 	mutex_unlock(&qrtr_node_lock);
 	ep->node = node;
 
-	qrtr_node_acquire(node);
 	schedule_delayed_work(&node->hello_work, 0);
 
 	return 0;
@@ -757,6 +762,7 @@ void qrtr_endpoint_unregister(struct qrtr_endpoint *ep)
 	mutex_lock(&node->ep_lock);
 	node->ep = NULL;
 	mutex_unlock(&node->ep_lock);
+	cancel_delayed_work_sync(&node->hello_work);
 
 	/* Notify the local controller about the event */
 	spin_lock_irqsave(&qrtr_nodes_lock, flags);
