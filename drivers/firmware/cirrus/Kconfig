@@ -21,3 +21,9 @@ config FW_CS_DSP_KUNIT_TEST
 	  please refer to the KUnit documentation in
 	  Documentation/dev-tools/kunit/.
 	  If in doubt, say "N".
+
+config CL_DSP
+	tristate "Cirrus Logic CL_DSP firmware loader"
+	default n
+	help
+	  Cirrus Logic CL_DSP firmware loader used by CS40L26 haptics.

@@ -999,3 +999,5 @@ config INPUT_QCOM_HV_HAPTICS
 	depends on MFD_SPMI_PMIC
 	help
 	  High voltage haptics peripheral on Qualcomm PMICs.
+
+source "drivers/input/misc/cs40l26_haptic/Kconfig"
