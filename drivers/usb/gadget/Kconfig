@@ -536,3 +536,13 @@ config ANDROID_USB_CONFIGFS_F_ACC
 source "drivers/usb/gadget/legacy/Kconfig"
 
 endif # USB_GADGET
+
+config USB_F_CCID
+	tristate "USB CCID function"
+	help
+	  USB CCID gadget function.
+
+config USB_F_CDEV
+	tristate "USB serial character device function"
+	help
+	  USB character device gadget function.

@@ -1,3 +1,4 @@
+ccflags-y += -Wno-missing-prototypes
 # SPDX-License-Identifier: GPL-2.0
 #
 # USB peripheral controller drivers
@@ -58,3 +59,8 @@ usb_f_tcm-y			:= f_tcm.o
 obj-$(CONFIG_USB_F_TCM)		+= usb_f_tcm.o
 usb_f_acc-y			:= android_f_accessory.o
 obj-$(CONFIG_ANDROID_USB_F_ACC)	+= usb_f_acc.o
+usb_f_ccid-objs := f_ccid.o
+obj-$(CONFIG_USB_F_CCID) += usb_f_ccid.o
+usb_f_cdev-objs := f_cdev.o
+obj-$(CONFIG_USB_F_CDEV) += usb_f_cdev.o
+CFLAGS_f_cdev.o := -Wno-missing-prototypes -Wno-error=missing-prototypes
