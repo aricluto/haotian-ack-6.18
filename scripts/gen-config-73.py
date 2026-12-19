@@ -66,6 +66,9 @@ ALLOWED_ADDED_Y = {
     "CONFIG_FW_LOADER_USER_HELPER_FALLBACK":
         "firmware sysfs fallback must be active before init writes the sysctl; "
         "q6v5_pas early probes otherwise fail -ENOENT (ADSP/CDSP/SOCCP)",
+    "CONFIG_NL80211_TESTMODE":
+        "bool sub-option only composes =m cfg80211.ko; keeps struct "
+        "cfg80211_ops layout identical to qca_cld3 (testmode_cmd/dump slots)",
 }
 
 # Symbols that must be =y after bring-up config generation.

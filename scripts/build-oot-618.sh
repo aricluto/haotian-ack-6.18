@@ -34,7 +34,7 @@ COMMON_ARGS=(
   CONFIG_ARCH_SUN=y
 )
 
-all_keys=(ashmem sync_fence hw_fence msm_ext_display mmrm synx securemsm touch display graphics dsp camera mhi smem_mailbox wlan_platform rmnet_mem dataipa wlan)
+all_keys=(ashmem sync_fence hw_fence msm_ext_display mmrm synx securemsm touch display graphics dsp camera smem_mailbox wlan_platform rmnet_mem dataipa wlan)
 if [ "$#" -gt 0 ]; then
   keys=("$@")
 else
@@ -103,7 +103,7 @@ EXTRA_VARS_FOR() {
     smem_mailbox)
       echo "SMEM_MAILBOX_ROOT=$OOT/data-kernel/drivers/smem-mailbox" ;;
     wlan_platform)
-      echo "WLAN_PLATFORM_ROOT=$OOT/wlan/platform CONFIG_PCIE_QCOM_ECAM=y" ;;
+      echo "WLAN_PLATFORM_ROOT=$OOT/wlan/platform" ;;
     rmnet_mem)
       echo "" ;;
     dataipa)
@@ -127,9 +127,6 @@ for key in "${keys[@]}"; do
   vars=$(EXTRA_VARS_FOR "$key")
   sym=$(extra_symvers || true)
   kcflags="-I$KSRC/include/qcom-vendor"
-  if [ "$key" = "wlan_platform" ]; then
-    kcflags="$kcflags -DCONFIG_PCIE_QCOM_ECAM=1"
-  fi
   if [ "$key" = "wlan" ]; then
     kcflags="$kcflags -Wno-address-of-packed-member -Wno-error=address-of-packed-member -Wno-error=unused-but-set-variable -Wno-error=default-const-init-var-unsafe"
   fi
