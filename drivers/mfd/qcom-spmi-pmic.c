@@ -252,11 +252,19 @@ static const struct regmap_config spmi_regmap_config = {
 
 static int pmic_spmi_probe(struct spmi_device *sdev)
 {
+	struct regmap_config config = spmi_regmap_config;
+	struct device *parent = sdev->ctrl->dev.parent;
 	struct regmap *regmap;
 	struct qcom_spmi_dev *ctx;
 	int ret;
 
-	regmap = devm_regmap_init_spmi_ext(sdev, &spmi_regmap_config);
+	/* GLINK register transactions sleep waiting for a remote reply. */
+	if (parent && (of_device_is_compatible(parent->of_node, "qcom,pmic-glink-debug") ||
+		       of_device_is_compatible(parent->of_node, "qcom,spmi-glink-debug") ||
+		       of_device_is_compatible(parent->of_node, "qcom,i2c-glink-debug")))
+		config.fast_io = false;
+
+	regmap = devm_regmap_init_spmi_ext(sdev, &config);
 	if (IS_ERR(regmap))
 		return PTR_ERR(regmap);
 
