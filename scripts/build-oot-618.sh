@@ -34,7 +34,7 @@ COMMON_ARGS=(
   CONFIG_ARCH_SUN=y
 )
 
-all_keys=(ashmem sync_fence hw_fence msm_ext_display mmrm synx securemsm touch display graphics dsp camera audio_core rmnet_core rmnet_aps rmnet_offload rmnet_perf rmnet_perf_tether rmnet_sch rmnet_wlan smem_mailbox wlan_platform rmnet_mem dataipa wlan)
+all_keys=(ashmem sync_fence hw_fence msm_ext_display mmrm synx securemsm spu touch display graphics dsp camera audio_core rmnet_core rmnet_aps rmnet_offload rmnet_perf rmnet_perf_tether rmnet_sch rmnet_wlan smem_mailbox wlan_platform rmnet_mem dataipa wlan)
 if [ "$#" -gt 0 ]; then
   keys=("$@")
 else
@@ -49,6 +49,7 @@ declare -A MODDIR=(
   [mmrm]="$OOT/mmrm-driver"
   [synx]="$OOT/synx-kernel"
   [securemsm]="$OOT/securemsm-kernel"
+  [spu]="$OOT/spu-kernel"
   [touch]="$OOT/touch-drivers"
   [display]="$OOT/display-drivers"
   [graphics]="$OOT/graphics-kernel"
@@ -97,6 +98,8 @@ EXTRA_VARS_FOR() {
       echo "SYNX_ROOT=$OOT/synx-kernel" ;;
     securemsm)
       echo "SSG_MODULE_ROOT=$OOT/securemsm-kernel" ;;
+    spu)
+      echo "SPU_ROOT=$OOT/spu-kernel" ;;
     touch)
       echo "CONFIG_XIAOMI_TOUCH_EXTERNAL=y CONFIG_XIAOMI_TOUCH_SYNA_TCM2=m" ;;
     display)
@@ -146,7 +149,7 @@ for key in "${keys[@]}"; do
     kcflags="$kcflags -Wno-address-of-packed-member -Wno-error=address-of-packed-member -Wno-error=unused-but-set-variable -Wno-error=default-const-init-var-unsafe"
   fi
   case "$key" in
-    rmnet_*|audio_core)
+    rmnet_*|audio_core|spu)
       kcflags="$kcflags -Wno-missing-prototypes -Wno-error=missing-prototypes" ;;
   esac
   echo "=== building OOT module: $key ($moddir) ==="
