@@ -48,8 +48,8 @@ else
     smcinvoke_dlkm-objs += smcinvoke/si_core_xts/smci.o
 endif
 
-# haotian 6.18 Phase3: obj-$(CONFIG_QTI_TZ_LOG) += tz_log_dlkm.o
-# haotian 6.18 Phase3: tz_log_dlkm-objs := tz_log/tz_log.o
+obj-$(CONFIG_QTI_TZ_LOG) += tz_log_dlkm.o
+tz_log_dlkm-objs := tz_log/tz_log.o
 
 obj-$(CONFIG_CRYPTO_DEV_QCEDEV) += qce50_dlkm.o
 qce50_dlkm-objs := crypto-qti/qce50.o
