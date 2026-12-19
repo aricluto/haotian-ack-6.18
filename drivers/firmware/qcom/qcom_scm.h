@@ -88,6 +88,8 @@ int qcom_scm_shm_bridge_enable(struct device *scm_dev);
 
 #define QCOM_SCM_SVC_BOOT		0x01
 #define QCOM_SCM_BOOT_SET_ADDR		0x01
+#define QCOM_SCM_BOOT_SEC_WDOG_DIS	0x07
+#define QCOM_SCM_BOOT_SEC_WDOG_TRIGGER	0x08
 #define QCOM_SCM_BOOT_TERMINATE_PC	0x02
 #define QCOM_SCM_BOOT_SDI_CONFIG	0x09
 #define QCOM_SCM_BOOT_SET_DLOAD_MODE	0x10

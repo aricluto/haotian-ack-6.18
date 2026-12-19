@@ -352,3 +352,8 @@ config POWER_MLXBF
 	  This driver supports reset or low power mode handling for Mellanox BlueField.
 
 endif
+
+config POWER_RESET_QCOM_DOWNLOAD_MODE
+	tristate "Qualcomm download mode driver"
+	help
+	  Qualcomm download mode support.

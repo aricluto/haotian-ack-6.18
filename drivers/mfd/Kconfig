@@ -2573,3 +2573,9 @@ config MFD_MAX7360
 
 endmenu
 endif
+
+config MFD_I2C_PMIC
+	tristate "Qualcomm I2C PMIC driver"
+	depends on I2C
+	help
+	  Qualcomm I2C PMIC interface.

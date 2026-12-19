@@ -2053,3 +2053,13 @@ endif
 
 config DEV_SYNC_PROBE
 	tristate
+
+config MI_T1_CHIP
+	tristate "MI T1 GPIO control"
+	help
+	  Xiaomi MI T1 GPIO driver.
+
+config GPIO_TIANTONG_MSC06A
+	tristate "Tiantong MSC06A GPIO driver"
+	help
+	  Tiantong MSC06A GPIO driver.

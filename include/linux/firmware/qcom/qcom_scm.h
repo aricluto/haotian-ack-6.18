@@ -5,6 +5,13 @@
 #ifndef __QCOM_SCM_H
 #define __QCOM_SCM_H
 
+enum qcom_download_mode {
+	QCOM_DOWNLOAD_NODUMP    = 0x00,
+	QCOM_DOWNLOAD_EDL       = 0x01,
+	QCOM_DOWNLOAD_FULLDUMP  = 0x10,
+	QCOM_DOWNLOAD_MINIDUMP  = 0x20,
+};
+
 #include <linux/err.h>
 #include <linux/types.h>
 #include <linux/cpumask.h>
@@ -191,6 +198,12 @@ static inline int qcom_scm_qseecom_app_send(u32 app_id,
 int qcom_scm_qtee_invoke_smc(phys_addr_t inbuf, size_t inbuf_size,
 			     phys_addr_t outbuf, size_t outbuf_size,
 			     u64 *result, u64 *response_type);
+void qcom_scm_set_download_mode(enum qcom_download_mode mode);
+int qcom_scm_get_download_mode(unsigned int *mode);
+void qcom_scm_disable_sdi(void);
+int qcom_scm_sec_wdog_deactivate(void);
+int qcom_scm_sec_wdog_trigger(void);
+
 int qcom_scm_get_tz_log_feat_id(u64 *version);
 int qcom_scm_get_tz_feat_id_version(u64 feat_id, u64 *version);
 int qcom_scm_register_qsee_log_buf(phys_addr_t buf, size_t len);

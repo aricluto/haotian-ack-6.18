@@ -513,7 +513,7 @@ int qcom_scm_set_remote_state(u32 state, u32 id)
 }
 EXPORT_SYMBOL_GPL(qcom_scm_set_remote_state);
 
-static int qcom_scm_disable_sdi(void)
+static void qcom_scm_disable_sdi_int(void)
 {
 	int ret;
 	struct qcom_scm_desc desc = {
@@ -528,13 +528,20 @@ static int qcom_scm_disable_sdi(void)
 
 	ret = qcom_scm_clk_enable();
 	if (ret)
-		return ret;
+		return;
 	ret = qcom_scm_call(__scm->dev, &desc, &res);
 
 	qcom_scm_clk_disable();
-
-	return ret ? : res.result[0];
+	if (ret)
+		pr_err("Failed to disable secure wdog debug: %d\n", ret);
 }
+
+void qcom_scm_disable_sdi(void)
+{
+	if (__scm)
+		qcom_scm_disable_sdi_int();
+}
+EXPORT_SYMBOL(qcom_scm_disable_sdi);
 
 static int __qcom_scm_set_dload_mode(struct device *dev, bool enable)
 {
@@ -566,7 +573,7 @@ static int qcom_scm_io_rmw(phys_addr_t addr, unsigned int mask, unsigned int val
 	return qcom_scm_io_writel(addr, new);
 }
 
-static void qcom_scm_set_download_mode(u32 dload_mode)
+static void qcom_scm_set_download_mode_u32(u32 dload_mode)
 {
 	int ret = 0;
 
@@ -2758,7 +2765,7 @@ static int set_download_mode(const char *val, const struct kernel_param *kp)
 
 	download_mode = ret;
 	if (__scm)
-		qcom_scm_set_download_mode(download_mode);
+		qcom_scm_set_download_mode_u32(download_mode);
 
 	return 0;
 }
@@ -2872,7 +2879,7 @@ static int qcom_scm_probe(struct platform_device *pdev)
 	 * will cause the boot stages to enter download mode, unless
 	 * disabled below by a clean shutdown/reboot.
 	 */
-	qcom_scm_set_download_mode(download_mode);
+	qcom_scm_set_download_mode_u32(download_mode);
 
 	/*
 	 * Disable SDI if indicated by DT that it is enabled by default.
@@ -2902,7 +2909,7 @@ static int qcom_scm_probe(struct platform_device *pdev)
 static void qcom_scm_shutdown(struct platform_device *pdev)
 {
 	/* Clean shutdown, disable download mode to allow normal restart */
-	qcom_scm_set_download_mode(QCOM_DLOAD_NODUMP);
+	qcom_scm_set_download_mode_u32(QCOM_DLOAD_NODUMP);
 }
 
 static const struct of_device_id qcom_scm_dt_match[] = {
@@ -3095,3 +3102,84 @@ int qcom_scm_request_encrypted_log(phys_addr_t buf, size_t len,
 	return ret ? : res.result[0];
 }
 EXPORT_SYMBOL(qcom_scm_request_encrypted_log);
+
+int qcom_scm_sec_wdog_deactivate(void)
+{
+	struct qcom_scm_desc desc = {
+		.svc = QCOM_SCM_SVC_BOOT,
+		.cmd = QCOM_SCM_BOOT_SEC_WDOG_DIS,
+		.owner = ARM_SMCCC_OWNER_SIP,
+		.args[0] = 1,
+		.arginfo = QCOM_SCM_ARGS(1),
+	};
+	if (!__scm)
+		return -ENODEV;
+	return qcom_scm_call(__scm->dev, &desc, NULL);
+}
+EXPORT_SYMBOL(qcom_scm_sec_wdog_deactivate);
+
+int qcom_scm_sec_wdog_trigger(void)
+{
+	int ret;
+	struct qcom_scm_desc desc = {
+		.svc = QCOM_SCM_SVC_BOOT,
+		.cmd = QCOM_SCM_BOOT_SEC_WDOG_TRIGGER,
+		.owner = ARM_SMCCC_OWNER_SIP,
+		.args[0] = 0,
+		.arginfo = QCOM_SCM_ARGS(1),
+	};
+	struct qcom_scm_res res;
+	if (!__scm)
+		return -ENODEV;
+	ret = qcom_scm_call(__scm->dev, &desc, &res);
+	return ret ? : res.result[0];
+}
+EXPORT_SYMBOL(qcom_scm_sec_wdog_trigger);
+
+void qcom_scm_set_download_mode(enum qcom_download_mode mode)
+{
+	u32 val;
+
+	if (!__scm)
+		return;
+	if (mode & QCOM_DOWNLOAD_MINIDUMP)
+		val = QCOM_DLOAD_MINIDUMP;
+	else if (mode & QCOM_DOWNLOAD_FULLDUMP)
+		val = QCOM_DLOAD_FULLDUMP;
+	else if (mode == QCOM_DOWNLOAD_EDL)
+		val = QCOM_DLOAD_FULLDUMP;
+	else
+		val = QCOM_DLOAD_NODUMP;
+	if ((mode & QCOM_DOWNLOAD_FULLDUMP) && (mode & QCOM_DOWNLOAD_MINIDUMP))
+		val = QCOM_DLOAD_BOTHDUMP;
+	qcom_scm_set_download_mode_u32(val);
+}
+EXPORT_SYMBOL_GPL(qcom_scm_set_download_mode);
+
+int qcom_scm_get_download_mode(unsigned int *mode)
+{
+	unsigned int raw;
+	int ret;
+
+	if (!__scm || !__scm->dload_mode_addr || !mode)
+		return -EINVAL;
+	ret = qcom_scm_io_readl(__scm->dload_mode_addr, &raw);
+	if (ret)
+		return ret;
+	switch (FIELD_GET(QCOM_DLOAD_MASK, raw)) {
+	case QCOM_DLOAD_FULLDUMP:
+		*mode = QCOM_DOWNLOAD_FULLDUMP;
+		break;
+	case QCOM_DLOAD_MINIDUMP:
+		*mode = QCOM_DOWNLOAD_MINIDUMP;
+		break;
+	case QCOM_DLOAD_BOTHDUMP:
+		*mode = QCOM_DOWNLOAD_FULLDUMP | QCOM_DOWNLOAD_MINIDUMP;
+		break;
+	default:
+		*mode = QCOM_DOWNLOAD_NODUMP;
+		break;
+	}
+	return 0;
+}
+EXPORT_SYMBOL_GPL(qcom_scm_get_download_mode);

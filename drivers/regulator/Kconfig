@@ -1879,3 +1879,9 @@ config REGULATOR_DEBUG_CONTROL
 	tristate "QCOM regulator debug control"
 	help
 	  Qualcomm regulator debug control interface.
+
+config REGULATOR_WL2868C_MSC06A
+	tristate "WL2868C MSC06A regulator driver"
+	depends on I2C
+	help
+	  WL2868C regulator driver.
