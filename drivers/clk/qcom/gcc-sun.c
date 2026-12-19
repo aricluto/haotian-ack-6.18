@@ -3716,8 +3716,10 @@ static int gcc_sun_probe(struct platform_device *pdev)
 	regmap_update_bits(regmap, 0x32004, BIT(0), BIT(0));
 	regmap_update_bits(regmap, 0x32038, BIT(0), BIT(0));
 
-	/* FORCE_MEM_CORE_ON for ufs phy ice core clocks */
+	/* FORCE_MEM_CORE_ON for ufs phy ice core and ufs phy axi clocks */
 	regmap_update_bits(regmap, gcc_ufs_phy_ice_core_clk.halt_reg,
+			   BIT(14), BIT(14));
+	regmap_update_bits(regmap, gcc_ufs_phy_axi_clk.halt_reg,
 			   BIT(14), BIT(14));
 
 	ret = qcom_cc_really_probe(&pdev->dev, &gcc_sun_desc, regmap);
