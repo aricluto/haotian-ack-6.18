@@ -464,6 +464,30 @@ int slim_stream_unprepare(struct slim_stream_runtime *stream)
 }
 EXPORT_SYMBOL_GPL(slim_stream_unprepare);
 
+int slim_stream_unprepare_disconnect_port(struct slim_stream_runtime *stream,
+					  bool disconnect_ports,
+					  bool is_session_completed)
+{
+	int i;
+
+	if (!stream)
+		return -EINVAL;
+	if (!stream->ports || !stream->num_ports)
+		return -EINVAL;
+	if (disconnect_ports) {
+		for (i = 0; i < stream->num_ports; i++)
+			slim_disconnect_port(stream, &stream->ports[i]);
+	}
+	if (is_session_completed) {
+		kfree(stream->ports);
+		stream->ports = NULL;
+		stream->num_ports = 0;
+	}
+	return 0;
+}
+EXPORT_SYMBOL_GPL(slim_stream_unprepare_disconnect_port);
+
+
 /**
  * slim_stream_free() - Free a SLIMbus Stream
  *
