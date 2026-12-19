@@ -69,6 +69,8 @@ ALLOWED_ADDED_Y = {
     "CONFIG_NL80211_TESTMODE":
         "bool sub-option only composes =m cfg80211.ko; keeps struct "
         "cfg80211_ops layout identical to qca_cld3 (testmode_cmd/dump slots)",
+    "CONFIG_INPUT_FINGERPRINT":
+        "menuconfig only gates FINGERPRINT_MI_FP=m; contributes no built-in code",
 }
 
 # Symbols that must be =y after bring-up config generation.
