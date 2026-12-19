@@ -11494,7 +11494,11 @@ static void hdd_delete_sta(struct hdd_adapter *adapter)
 
 	hdd_debug("[SSR] send restart supplicant");
 	/* event supplicant to restart */
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(6, 18, 0)
+	cfg80211_del_sta(&adapter->wdev,
+#else
 	cfg80211_del_sta(adapter->dev,
+#endif
 			 (const u8 *)&bcast_mac.bytes[0],
 			 GFP_KERNEL);
 }
