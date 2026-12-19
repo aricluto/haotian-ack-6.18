@@ -1021,9 +1021,10 @@ def verify_all(args):
                   encoding="utf-8") as prop:
             values = re.findall(r"^[ \t]*sys\.use_memfd[ \t]*=(.*)$",
                                 prop.read(), re.MULTILINE)
-        if [v.strip() for v in values] != ["true"]:
-            die("expected exactly one sys.use_memfd=true in system_dlkm")
-        log("[PASS] system_dlkm/etc/build.prop enables sys.use_memfd")
+        if values:
+            die("unexpected sys.use_memfd property in system_dlkm: %r" %
+                values)
+        log("[PASS] system_dlkm/etc/build.prop leaves sys.use_memfd unset")
         sd_ko = [f for f in os.listdir(sd_moddir) if f.endswith(".ko")]
         log("size=%d B, erofs fsck=PASS dump=PASS, files=%d, release=%s, "
             "ko=%d, modules.load=present" %

@@ -8,7 +8,7 @@
 # /home/aric/h17/gki-7.3/out-oot-618/ (kernel out dir stays untouched).
 #
 # Usage: build-oot-618.sh [module-key ...]
-#   module-key: sync_fence | hw_fence | msm_ext_display | mmrm | synx | securemsm | touch | display | graphics | dsp | camera
+#   module-key: ashmem | sync_fence | hw_fence | msm_ext_display | mmrm | synx | securemsm | touch | display | graphics | dsp | camera
 #   default: build all in dependency order.
 set -euo pipefail
 
@@ -35,7 +35,7 @@ COMMON_ARGS=(
   KCFLAGS="-I$KSRC/include/qcom-vendor"
 )
 
-all_keys=(sync_fence hw_fence msm_ext_display mmrm synx securemsm touch display graphics dsp camera)
+all_keys=(ashmem sync_fence hw_fence msm_ext_display mmrm synx securemsm touch display graphics dsp camera)
 if [ "$#" -gt 0 ]; then
   keys=("$@")
 else
@@ -43,6 +43,7 @@ else
 fi
 
 declare -A MODDIR=(
+  [ashmem]="$OOT/ashmem"
   [sync_fence]="$OOT/mm-drivers/sync_fence"
   [hw_fence]="$OOT/mm-drivers/hw_fence"
   [msm_ext_display]="$OOT/mm-drivers/msm_ext_display"
@@ -68,6 +69,8 @@ extra_symvers() {
 
 EXTRA_VARS_FOR() {
   case "$1" in
+    ashmem)
+      echo "" ;;
     sync_fence)
       echo "SYNC_FENCE_ROOT=$OOT/mm-drivers/" ;;
     hw_fence)

@@ -74,6 +74,10 @@ EXCLUDE_MODULES = {
     "coresight-etm4x.ko",
     "coresight-trbe.ko",
 }
+# Loaded directly from vendor_ramdisk so /dev/ashmem exists before zygote.
+FORCE_VENDOR_RAMDISK = {
+    "ashmem.ko",
+}
 
 PARTITIONS = ("vendor_ramdisk", "system_dlkm", "vendor_dlkm")
 LOAD_NAMES = ("vendor_ramdisk", "system_dlkm", "vendor_dlkm")
@@ -421,6 +425,10 @@ def main():
     # ---- partition 1: vendor_ramdisk (golden basis + transitive closure) ----
     vr_seed = sorted(f for f in built_set if f in golden_sets["vendor_ramdisk"])
     vr_set = set(vr_seed)
+    for f in sorted(FORCE_VENDOR_RAMDISK):
+        if f not in built_set:
+            die("required vendor_ramdisk module not built: " + f)
+        vr_set.add(f)
     vr_fill = []
     changed = True
     while changed:
@@ -584,13 +592,6 @@ def main():
             die("missing stock dlkm etc skeleton: " + src_etc)
         shutil.copytree(src_etc, os.path.join(staging, part, "etc"),
                         dirs_exist_ok=True)
-
-    # Android init reads system_dlkm properties before zygote starts.
-    # Haotian's vendor API predates automatic memfd selection in libcutils.
-    # This GKI has CONFIG_MEMFD_CREATE=y and no /dev/ashmem device.
-    prop_path = os.path.join(staging, "system_dlkm", "etc", "build.prop")
-    with open(prop_path, "a", encoding="utf-8") as prop:
-        prop.write("\nsys.use_memfd=true\n")
 
     dir_for = {
         "vendor_ramdisk": vrdir,
