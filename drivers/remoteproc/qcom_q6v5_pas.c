@@ -435,6 +435,9 @@ static void add_mpss_dsm_mem_ssr_dump(struct qcom_pas *pas)
 	iounmap(base);
 }
 
+static int qcom_pas_assign_memory_region(struct qcom_pas *pas);
+static void qcom_pas_unassign_memory_region(struct qcom_pas *pas);
+
 static int qcom_pas_start(struct rproc *rproc)
 {
 	struct qcom_pas *pas = rproc->priv;
