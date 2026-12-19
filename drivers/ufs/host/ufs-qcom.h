@@ -7,6 +7,7 @@
 
 #include <linux/reset-controller.h>
 #include <linux/reset.h>
+#include <linux/msi.h>
 #include <soc/qcom/ice.h>
 #include <ufs/ufshcd.h>
 
@@ -348,6 +349,7 @@ struct ufs_qcom_host {
 	u32 phy_gear;
 
 	bool esi_enabled;
+	struct msi_msg esi_msg;
 	void __iomem *mcq_sqd_base;
 	void __iomem *mcq_vs_base;
 	resource_size_t mcq_sqd_offset;
