@@ -101,3 +101,15 @@ config QTI_THERMALZONE_CONFIG_DEBUG
 	depends on THERMAL && THERMAL_OF && DEBUG_FS
 	help
 	  Enables the debugfs thermal zone configuration snapshot interface.
+
+config QTI_USERSPACE_CDEV
+	tristate "QTI Userspace cooling device"
+	depends on THERMAL_OF
+	help
+	  QTI userspace cooling device driver.
+
+config QTI_THERMAL_VENDOR_HOOK
+	tristate "QTI thermal vendor hook driver"
+	depends on THERMAL
+	help
+	  QTI thermal vendor hook driver.
