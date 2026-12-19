@@ -60,7 +60,8 @@ enum adsp_pd_prop {
 	PD_PROP_GEAR_SHIFT = 0x2102b,
 };
 
-#define ADSP_GLINK_DOWN_CODE 0x2e
+/* Shares the charger-event GLINK-down code from mca_event.h. */
+#define ADSP_GLINK_DOWN_CODE MCA_EVENT_SUBPMIC_GLINK_DOWN
 #define ADSP_REAL_TYPE_PD 0x0b
 #define ADSP_PD_TYPE_PD 0x0b
 #define ADSP_PD_TYPE_PD_PPS 0x0c

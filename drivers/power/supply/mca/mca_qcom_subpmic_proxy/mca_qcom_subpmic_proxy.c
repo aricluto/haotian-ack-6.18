@@ -113,7 +113,12 @@ enum mca_subpmic_notify {
 
 #define SUBPMIC_RAW_CODE_PLATE_SHOCK 0x3d
 #define SUBPMIC_RAW_CODE_CHARGE_TYPE_2 0x06
-#define SUBPMIC_RAW_CODE_GLINK_DOWN 0x2e
+/*
+ * Charger event dispatch routes by numeric event code; 0x2e aliases
+ * MCA_EVENT_CP_REVERT_CHANGE, whose handler dereferences event data.
+ * Use a dedicated code so GLINK-down (NULL data) cannot hit that path.
+ */
+#define SUBPMIC_RAW_CODE_GLINK_DOWN MCA_EVENT_SUBPMIC_GLINK_DOWN
 #define SUBPMIC_RAW_CODE_GLINK_UP 0x2f
 
 #define SUBPMIC_QC_VOLT_MIN 5000
