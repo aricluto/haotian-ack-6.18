@@ -126,3 +126,4 @@ obj-y					+= blink/
 
 # Simatic LED drivers
 obj-y					+= simatic/
+obj-$(CONFIG_LEDS_QPNP_VIBRATOR_LDO) += leds-qpnp-vibrator-ldo.o

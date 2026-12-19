@@ -2727,3 +2727,8 @@ config SENSORS_HP_WMI
 endif # ACPI
 
 endif # HWMON
+
+config SENSORS_QTI_AMOLED_ECM
+	tristate "QTI AMOLED ECM driver"
+	help
+	  QTI AMOLED electrical current monitor.

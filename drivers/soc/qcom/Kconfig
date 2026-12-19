@@ -605,3 +605,13 @@ config SPS_SUPPORT_NDP_BAM
 	default y
 
 source "drivers/soc/qcom/tmecom/Kconfig"
+
+config QCOM_QFPROM_SYS
+	tristate "Qualcomm QFPROM sysfs driver"
+	help
+	  QFPROM sysfs support.
+
+config QCOM_SMP2P_SLEEPSTATE
+	tristate "Qualcomm SMP2P sleep state driver"
+	help
+	  SMP2P sleep state driver.

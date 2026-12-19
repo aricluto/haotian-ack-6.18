@@ -1868,3 +1868,14 @@ config REGULATOR_PROXY_CONSUMER_LEGACY
 	help
 	  Release all proxy votes at late_initcall_sync instead of per-device
 	  sync_state.
+
+config REGULATOR_QCOM_AMOLED
+	tristate "Qualcomm Technologies, Inc. AMOLED support"
+	depends on SPMI
+	help
+	  QCOM AMOLED regulator driver.
+
+config REGULATOR_DEBUG_CONTROL
+	tristate "QCOM regulator debug control"
+	help
+	  Qualcomm regulator debug control interface.

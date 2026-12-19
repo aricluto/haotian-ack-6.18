@@ -113,3 +113,15 @@ config QTI_THERMAL_VENDOR_HOOK
 	depends on THERMAL
 	help
 	  QTI thermal vendor hook driver.
+
+config QTI_CPU_HOTPLUG_COOLING_DEVICE
+	tristate "QTI CPU Hotplug cooling devices"
+	depends on THERMAL && HOTPLUG_CPU
+	help
+	  QTI CPU Hotplug cooling device.
+
+config MAX31760_FAN_CONTROLLER
+	tristate "Maxim MAX31760 fan controller"
+	depends on I2C
+	help
+	  MAX31760 fan controller driver.

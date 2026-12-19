@@ -19,3 +19,5 @@ qti_qmi_cdev-y += thermal_mitigation_device_service_v01.o qmi_cooling.o
 obj-$(CONFIG_QTI_THERMALZONE_CONFIG_DEBUG) += thermal_config.o
 obj-$(CONFIG_QTI_USERSPACE_CDEV) += qti_userspace_cdev.o
 obj-$(CONFIG_QTI_THERMAL_VENDOR_HOOK) += qti_thermal_vendor_hooks.o
+obj-$(CONFIG_QTI_CPU_HOTPLUG_COOLING_DEVICE) += cpu_hotplug.o
+obj-$(CONFIG_MAX31760_FAN_CONTROLLER) += max31760_fan.o

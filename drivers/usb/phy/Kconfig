@@ -182,3 +182,8 @@ config USB_M31_MSM_EUSB2_PHY
 	  Enable this to support the M31 eUSB2 PHY on MSM chips.
 
 endmenu
+
+config USB_QCOM_EMU_PHY
+	tristate "Qualcomm USB emulation PHY driver"
+	help
+	  QCOM USB emulation PHY.
