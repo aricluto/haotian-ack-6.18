@@ -2286,8 +2286,19 @@ static size_t arm_smmu_unmap_pages(struct iommu_domain *domain, unsigned long io
 		return 0;
 
 	ret = ops->unmap_pages(ops, iova, pgsize, pgcount, gather);
-	if (ret)
+	if (ret) {
 		trace_unmap_pages(smmu_domain, iova, pgsize, pgcount);
+		/*
+		 * Qualcomm's qcom-io-pgtable-arm defers the TLB invalidation to
+		 * ops->iotlb_sync (via deferred_flush) and never records the
+		 * unmapped range in the gather. 6.18's iommu_iotlb_sync() only
+		 * calls ops->iotlb_sync when start < end, so without recording
+		 * the range here no TLBI is ever issued and stale translations
+		 * survive IOVA reuse.
+		 */
+		if (gather)
+			iommu_iotlb_gather_add_range(gather, iova, ret);
+	}
 
 	return ret;
 }
