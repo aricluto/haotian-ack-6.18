@@ -63,3 +63,8 @@ obj-$(CONFIG_ARM64) += pci-thunder-pem.o
 obj-$(CONFIG_ARM64) += pci-xgene.o
 endif
 endif
+
+obj-$(CONFIG_PCI_MSM) += pci-msm-drv.o
+pci-msm-drv-y := pci-msm.o pci-msm-msi.o
+CFLAGS_pci-msm.o += -I$(srctree)/include/qcom-vendor
+CFLAGS_pci-msm-msi.o += -I$(srctree)/include/qcom-vendor
