@@ -130,6 +130,7 @@ struct qcom_pas {
 	int region_assign_count;
 	bool region_assign_shared;
 	int region_assign_vmid;
+	bool region_assigned;
 	u64 region_assign_owners[MAX_ASSIGN_COUNT];
 
 	struct qcom_rproc_glink glink_subdev;
@@ -443,9 +444,17 @@ static int qcom_pas_start(struct rproc *rproc)
 	if (ret)
 		return ret;
 
+	if (!pas->region_assign_shared ||
+	    (pas->region_assign_shared && !pas->region_assigned)) {
+		ret = qcom_pas_assign_memory_region(pas);
+		if (ret)
+			goto disable_irqs;
+	}
+	pas->region_assigned = true;
+
 	ret = qcom_pas_pds_enable(pas, pas->proxy_pds, pas->proxy_pd_count);
 	if (ret < 0)
-		goto disable_irqs;
+		goto unassign_memory;
 
 	ret = clk_prepare_enable(pas->xo);
 	if (ret)
@@ -536,6 +545,9 @@ disable_xo_clk:
 	clk_disable_unprepare(pas->xo);
 disable_proxy_pds:
 	qcom_pas_pds_disable(pas, pas->proxy_pds, pas->proxy_pd_count);
+unassign_memory:
+	pas->region_assigned = false;
+	qcom_pas_unassign_memory_region(pas);
 disable_irqs:
 	qcom_q6v5_unprepare(&pas->q6v5);
 
@@ -917,6 +929,7 @@ static int qcom_pas_stop(struct rproc *rproc)
 		qcom_pas_handover(&pas->q6v5);
 
 	add_mpss_dsm_mem_ssr_dump(pas);
+	qcom_pas_unassign_memory_region(pas);
 
 	if (pas->smem_host_id)
 		ret = qcom_smem_bust_hwspin_lock_by_host(pas->smem_host_id);
@@ -1330,29 +1343,25 @@ static int qcom_pas_probe(struct platform_device *pdev)
 	if (ret)
 		goto free_rproc;
 
-	ret = qcom_pas_assign_memory_region(pas);
+	ret = qcom_pas_init_clock(pas);
 	if (ret)
 		goto free_rproc;
 
-	ret = qcom_pas_init_clock(pas);
-	if (ret)
-		goto unassign_mem;
-
 	ret = qcom_pas_init_regulator(pas);
 	if (ret)
-		goto unassign_mem;
+		goto free_rproc;
 
 	ret = qcom_pas_bus_bw_init(pas);
 	if (ret)
-		goto unassign_mem;
+		goto free_rproc;
 
 	ret = qcom_pas_init_interconnect(pas);
 	if (ret)
-		goto unassign_mem;
+		goto free_rproc;
 
 	ret = qcom_pas_pds_attach(&pdev->dev, pas->proxy_pds, desc->proxy_pd_names);
 	if (ret < 0)
-		goto unassign_mem;
+		goto free_rproc;
 	pas->proxy_pd_count = ret;
 
 	ret = qcom_q6v5_init(&pas->q6v5, pdev, rproc, desc->crash_reason_smem,
@@ -1418,8 +1427,6 @@ deinit_q6v5_check_status:
 	qcom_q6v5_deinit(&pas->q6v5);
 detach_proxy_pds:
 	qcom_pas_pds_detach(pas, pas->proxy_pds, pas->proxy_pd_count);
-unassign_mem:
-	qcom_pas_unassign_memory_region(pas);
 free_rproc:
 	device_init_wakeup(pas->dev, false);
 
