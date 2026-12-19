@@ -59,17 +59,6 @@ struct cam_cci_debug {
 };
 
 /**
- * cam_cci_dev_rename_debugfs_entry()
- * @brief       : Rename debugfs when camera acquire device name from umd
- * @cci_debug   : Pointer to cci debugfs data struct
- * @device_name : CCI device name
- *
- * @return      : 0 on success, negative in case of failure
- */
-int cam_cci_dev_rename_debugfs_entry(void *cci_debug,
-	char *device_name);
-
-/**
  * cam_cci_dev_create_debugfs_entry()
  * @brief          : Create debugfs entry and private data for cci device
  * @dev_name       : Pointer to cci device name

@@ -4,6 +4,7 @@
  * Copyright (c) 2022-2024, Qualcomm Innovation Center, Inc. All rights reserved.
  */
 
+#include <linux/soc/qcom/llcc-qcom-vendor.h>
 #include <linux/device.h>
 #include <linux/platform_device.h>
 #include <linux/of.h>

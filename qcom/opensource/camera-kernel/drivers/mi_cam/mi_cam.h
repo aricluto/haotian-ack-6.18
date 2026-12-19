@@ -12,7 +12,9 @@
 #include <linux/kernel.h>
 #include <linux/workqueue.h>
 #include <linux/ioctl.h>
+#ifdef CONFIG_MI_CAM_WALT
 #include <linux/sched/walt.h>
+#endif
 
 #define MI_CAM_DEV_NAME  "micam"
 #define MI_CAM_SCHED   "mi_cam_sched"

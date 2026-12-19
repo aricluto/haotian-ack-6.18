@@ -1,3 +1,4 @@
+#include <linux/vmalloc.h>
 #include "cam_isp_context.h"
 #include "cam_sensor_dev.h"
 #include "cam_actuator_dev.h"

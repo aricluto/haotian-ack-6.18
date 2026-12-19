@@ -3,6 +3,7 @@
  * Copyright (c) 2017-2022, The Linux Foundation. All rights reserved.
  */
 
+#include <linux/vmalloc.h>
 #include "cam_cci_debug_util.h"
 
 static int cam_cci_debug_str_show(struct seq_file *s, void *ignored)
@@ -562,29 +563,6 @@ static const struct file_operations cam_cci_debug_regs = {
 	.llseek = default_llseek,
 };
 
-int cam_cci_dev_rename_debugfs_entry(void *cci_debug,
-	char *device_name)
-{
-	int rc = 0;
-	struct dentry *dbgfileptr = NULL;
-	struct cam_cci_debug *cci_dbg =
-		(struct cam_cci_debug *)cci_debug;
-
-	if (!cci_dbg || !cci_dbg->parent_entry || !cci_dbg->entry)
-		return -EINVAL;
-
-	dbgfileptr = debugfs_rename(cci_dbg->parent_entry, cci_dbg->entry,
-		cci_dbg->parent_entry, device_name);
-	if (!dbgfileptr) {
-		CAM_WARN(MI_DEBUG, "%s: debugfs directory rename failed",
-			device_name);
-		rc = -ENOENT;
-		return rc;
-	}
-
-	CAM_DBG(MI_DEBUG, "%s: success to rename debugfs entry", device_name);
-	return rc;
-}
 
 int cam_cci_dev_create_debugfs_entry(char *dev_name,
 	uint32_t dev_index, char *dev_type,

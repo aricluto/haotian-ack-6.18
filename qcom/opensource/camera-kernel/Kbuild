@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: GPL-2.0-only
 # Vendor helpers have file-external linkage without public prototypes.
-ccflags-y += -Wno-error=missing-prototypes -include linux/vmalloc.h
+ccflags-y += -Wno-error=missing-prototypes
 
 ifeq ($(CONFIG_QCOM_CAMERA_DEBUG), y)
 $(info "CAMERA_KERNEL_ROOT is: $(CAMERA_KERNEL_ROOT)")
