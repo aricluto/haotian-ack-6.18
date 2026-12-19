@@ -8523,6 +8523,15 @@ static void cnss_mhi_misc_init(struct cnss_pci_data *pci_priv,
 static inline void cnss_mhi_misc_init(struct cnss_pci_data *pci_priv,
 				      struct mhi_controller *mhi_ctrl)
 {
+	switch (pci_priv->device_id) {
+	case PEACH_DEVICE_ID:
+	case COLOGNE_DEVICE_ID:
+	case FIG_DEVICE_ID:
+		mhi_ctrl->tme_supported_image = true;
+		break;
+	default:
+		break;
+	}
 	cnss_set_standard_elf(pci_priv);
 }
 #endif
