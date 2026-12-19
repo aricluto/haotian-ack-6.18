@@ -1667,6 +1667,57 @@ int msm_spare_read(int spare_reg)
 }
 EXPORT_SYMBOL_GPL(msm_spare_read);
 
+/*
+ * Restore the downstream wake-routing entry point used by CNSS2, ICNSS2 and
+ * audio/BT power drivers. The upstream 6.18 driver dropped the exported API
+ * while keeping the per-group wake registers and interrupt wakeup bits.
+ */
+int msm_gpio_mpm_wake_set(unsigned int gpio, bool enable)
+{
+	const struct msm_pingroup *g;
+	unsigned long flags;
+	u32 val, intr_cfg;
+
+	if (!msm_pinctrl_data)
+		return -ENODEV;
+	if (gpio >= msm_pinctrl_data->soc->ngpio)
+		return -EINVAL;
+
+	g = &msm_pinctrl_data->soc->groups[gpio];
+	if (g->wake_bit == -1 && !g->intr_wakeup_present_bit)
+		return -ENOENT;
+
+	raw_spin_lock_irqsave(&msm_pinctrl_data->lock, flags);
+
+	intr_cfg = msm_readl_intr_cfg(msm_pinctrl_data, g);
+	if (g->intr_wakeup_present_bit &&
+	    (intr_cfg & BIT(g->intr_wakeup_present_bit))) {
+		if (enable)
+			intr_cfg |= BIT(g->intr_wakeup_enable_bit);
+		else
+			intr_cfg &= ~BIT(g->intr_wakeup_enable_bit);
+		msm_writel_intr_cfg(intr_cfg, msm_pinctrl_data, g);
+		raw_spin_unlock_irqrestore(&msm_pinctrl_data->lock, flags);
+		return 0;
+	}
+
+	if (g->wake_bit == -1) {
+		raw_spin_unlock_irqrestore(&msm_pinctrl_data->lock, flags);
+		return -ENOENT;
+	}
+
+	val = readl_relaxed(msm_pinctrl_data->regs[g->tile] + g->wake_reg);
+	if (enable)
+		val |= BIT(g->wake_bit);
+	else
+		val &= ~BIT(g->wake_bit);
+	writel_relaxed(val, msm_pinctrl_data->regs[g->tile] + g->wake_reg);
+
+	raw_spin_unlock_irqrestore(&msm_pinctrl_data->lock, flags);
+	return 0;
+}
+EXPORT_SYMBOL(msm_gpio_mpm_wake_set);
+
 int msm_pinctrl_probe(struct platform_device *pdev,
 		      const struct msm_pinctrl_soc_data *soc_data)
 {
