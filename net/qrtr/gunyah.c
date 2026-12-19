@@ -557,7 +557,8 @@ static int qrtr_gunyah_vm_cb(struct notifier_block *nb, unsigned long cmd, void 
 		if (qdev->registered)
 			break;
 		qrtr_gunyah_fifo_init(qdev);
-		if (qrtr_endpoint_register(&qdev->ep, QRTR_EP_NID_AUTO)) {
+		if (qrtr_endpoint_register(&qdev->ep, QRTR_EP_NET_ID_AUTO,
+					   false, NULL)) {
 			dev_err(qdev->dev, "endpoint register failed\n");
 			break;
 		}
@@ -788,7 +789,7 @@ static int qrtr_gunyah_probe(struct platform_device *pdev)
 	qdev->ep.xmit = qrtr_gunyah_send;
 	if (!qdev->master) {
 		ret = qrtr_endpoint_register(&qdev->ep,
-					     QRTR_EP_NID_AUTO);
+					     QRTR_EP_NET_ID_AUTO, false, NULL);
 		if (ret)
 			goto register_fail;
 	}

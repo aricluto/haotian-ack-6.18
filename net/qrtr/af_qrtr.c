@@ -9,6 +9,8 @@
 #include <linux/termios.h>	/* For TIOCINQ/OUTQ */
 #include <linux/spinlock.h>
 #include <linux/wait.h>
+#include <linux/workqueue.h>
+#include <linux/xarray.h>
 
 #include <net/sock.h>
 
@@ -128,12 +130,18 @@ struct qrtr_node {
 	struct qrtr_endpoint *ep;
 	struct kref ref;
 	unsigned int nid;
+	unsigned int net_id;
+	bool rt;
+	atomic_t hello_sent;
+	atomic_t hello_rcvd;
 
 	struct xarray qrtr_tx_flow;
+	struct xarray no_wake_svc; /* services that will not wake up APPS */
 	struct mutex qrtr_tx_lock; /* for qrtr_tx_flow */
 
 	struct sk_buff_head rx_queue;
 	struct list_head item;
+	struct delayed_work hello_work;
 };
 
 /**
@@ -193,6 +201,7 @@ static void __qrtr_node_release(struct kref *kref)
 	xa_for_each(&node->qrtr_tx_flow, index, flow)
 		kfree(flow);
 	xa_destroy(&node->qrtr_tx_flow);
+	xa_destroy(&node->no_wake_svc);
 	kfree(node);
 }
 
@@ -341,6 +350,21 @@ static int qrtr_node_enqueue(struct qrtr_node *node, struct sk_buff *skb,
 	size_t len = skb->len;
 	int rc, confirm_rx;
 
+	mutex_lock(&node->ep_lock);
+	if (!atomic_read(&node->hello_sent) && type != QRTR_TYPE_HELLO) {
+		kfree_skb(skb);
+		mutex_unlock(&node->ep_lock);
+		return 0;
+	}
+	if (atomic_read(&node->hello_sent) && type == QRTR_TYPE_HELLO) {
+		kfree_skb(skb);
+		mutex_unlock(&node->ep_lock);
+		return 0;
+	}
+	if (!atomic_read(&node->hello_sent) && type == QRTR_TYPE_HELLO)
+		atomic_inc(&node->hello_sent);
+	mutex_unlock(&node->ep_lock);
+
 	confirm_rx = qrtr_tx_wait(node, to->sq_node, to->sq_port, type);
 	if (confirm_rx < 0) {
 		kfree_skb(skb);
@@ -378,6 +402,11 @@ static int qrtr_node_enqueue(struct qrtr_node *node, struct sk_buff *skb,
 	 * confirm_rx flag if we dropped this one */
 	if (rc && confirm_rx)
 		qrtr_tx_flow_failed(node, to->sq_node, to->sq_port);
+	if (rc && type == QRTR_TYPE_HELLO) {
+		mutex_lock(&node->ep_lock);
+		atomic_set(&node->hello_sent, 0);
+		mutex_unlock(&node->ep_lock);
+	}
 
 	return rc;
 }
@@ -443,7 +472,9 @@ int qrtr_endpoint_post(struct qrtr_endpoint *ep, const void *data, size_t len)
 	if (len == 0 || len & 3)
 		return -EINVAL;
 
-	skb = __netdev_alloc_skb(NULL, len, GFP_ATOMIC | __GFP_NOWARN);
+	skb = __netdev_alloc_skb(NULL, len,
+				 (ep->in_thread ? GFP_KERNEL : GFP_ATOMIC) |
+				 __GFP_NOWARN);
 	if (!skb)
 		return -ENOMEM;
 
@@ -612,17 +643,53 @@ static struct sk_buff *qrtr_alloc_ctrl_packet(struct qrtr_ctrl_pkt **pkt,
 	return skb;
 }
 
+static void qrtr_hello_work(struct work_struct *work)
+{
+	struct qrtr_node *node = container_of(to_delayed_work(work),
+					      struct qrtr_node, hello_work);
+	struct sockaddr_qrtr from = {AF_QIPCRTR, qrtr_local_nid, QRTR_PORT_CTRL};
+	struct sockaddr_qrtr to = {AF_QIPCRTR, node->nid, QRTR_PORT_CTRL};
+	struct qrtr_ctrl_pkt *pkt;
+	struct sk_buff *skb;
+	int rc;
+
+	if (!node->ep) {
+		qrtr_node_release(node);
+		return;
+	}
+
+	skb = qrtr_alloc_ctrl_packet(&pkt, GFP_KERNEL);
+	if (!skb) {
+		schedule_delayed_work(&node->hello_work, msecs_to_jiffies(100));
+		return;
+	}
+
+	pkt->cmd = cpu_to_le32(QRTR_TYPE_HELLO);
+	rc = qrtr_node_enqueue(node, skb, QRTR_TYPE_HELLO, &from, &to);
+	if (rc) {
+		schedule_delayed_work(&node->hello_work, msecs_to_jiffies(100));
+		return;
+	}
+
+	qrtr_node_release(node);
+}
+
 /**
  * qrtr_endpoint_register() - register a new endpoint
  * @ep: endpoint to register
- * @nid: desired node id; may be QRTR_EP_NID_AUTO for auto-assignment
+ * @net_id: network cluster identifier; may be QRTR_EP_NET_ID_AUTO
+ * @rt: whether the endpoint is a real-time low-latency endpoint
+ * @no_wake: services that should not wake up APPS
  * Return: 0 on success; negative error code on failure
  *
  * The specified endpoint must have the xmit function pointer set on call.
  */
-int qrtr_endpoint_register(struct qrtr_endpoint *ep, unsigned int nid)
+int qrtr_endpoint_register(struct qrtr_endpoint *ep, unsigned int net_id,
+			   bool rt, struct qrtr_array *no_wake)
 {
 	struct qrtr_node *node;
+	size_t size;
+	int i, rc;
 
 	if (!ep || !ep->xmit)
 		return -EINVAL;
@@ -635,17 +702,36 @@ int qrtr_endpoint_register(struct qrtr_endpoint *ep, unsigned int nid)
 	mutex_init(&node->ep_lock);
 	skb_queue_head_init(&node->rx_queue);
 	node->nid = QRTR_EP_NID_AUTO;
+	node->net_id = net_id;
+	node->rt = rt;
+	atomic_set(&node->hello_sent, 0);
+	atomic_set(&node->hello_rcvd, 0);
 	node->ep = ep;
 
 	xa_init(&node->qrtr_tx_flow);
+	xa_init(&node->no_wake_svc);
 	mutex_init(&node->qrtr_tx_lock);
+	size = no_wake ? no_wake->size : 0;
+	for (i = 0; i < size; i++) {
+		rc = xa_insert(&node->no_wake_svc, no_wake->arr[i], node,
+			       GFP_KERNEL);
+		if (rc) {
+			xa_destroy(&node->no_wake_svc);
+			kfree(node);
+			return rc;
+		}
+	}
 
-	qrtr_node_assign(node, nid);
+	qrtr_node_assign(node, node->nid);
+	INIT_DELAYED_WORK(&node->hello_work, qrtr_hello_work);
 
 	mutex_lock(&qrtr_node_lock);
 	list_add(&node->item, &qrtr_all_nodes);
 	mutex_unlock(&qrtr_node_lock);
 	ep->node = node;
+
+	qrtr_node_acquire(node);
+	schedule_delayed_work(&node->hello_work, 0);
 
 	return 0;
 }
@@ -921,6 +1007,8 @@ static int qrtr_bcast_enqueue(struct qrtr_node *node, struct sk_buff *skb,
 
 	mutex_lock(&qrtr_node_lock);
 	list_for_each_entry(node, &qrtr_all_nodes, item) {
+		if (node->nid == QRTR_EP_NID_AUTO && type != QRTR_TYPE_HELLO)
+			continue;
 		skbn = pskb_copy(skb, GFP_KERNEL);
 		if (!skbn)
 			break;

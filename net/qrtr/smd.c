@@ -5,6 +5,7 @@
  */
 
 #include <linux/module.h>
+#include <linux/of.h>
 #include <linux/skbuff.h>
 #include <linux/rpmsg.h>
 
@@ -25,6 +26,9 @@ static int qcom_smd_qrtr_callback(struct rpmsg_device *rpdev,
 
 	if (!qdev)
 		return -EAGAIN;
+
+	pr_info_once("qrtr-smd: first IPCRTR packet from %s len=%d\n",
+		     dev_name(&rpdev->dev), len);
 
 	rc = qrtr_endpoint_post(&qdev->ep, data, len);
 	if (rc == -EINVAL) {
@@ -59,6 +63,10 @@ out:
 static int qcom_smd_qrtr_probe(struct rpmsg_device *rpdev)
 {
 	struct qrtr_smd_dev *qdev;
+	struct qrtr_array svc_arr = {};
+	u32 net_id = QRTR_EP_NET_ID_AUTO;
+	bool rt;
+	int size;
 	int rc;
 
 	qdev = devm_kzalloc(&rpdev->dev, sizeof(*qdev), GFP_KERNEL);
@@ -68,12 +76,38 @@ static int qcom_smd_qrtr_probe(struct rpmsg_device *rpdev)
 	qdev->channel = rpdev->ept;
 	qdev->dev = &rpdev->dev;
 	qdev->ep.xmit = qcom_smd_qrtr_send;
+	qdev->ep.in_thread = true;
 
-	rc = qrtr_endpoint_register(&qdev->ep, QRTR_EP_NID_AUTO);
+	rc = of_property_read_u32(rpdev->dev.of_node, "qcom,net-id", &net_id);
 	if (rc)
-		return rc;
+		net_id = QRTR_EP_NET_ID_AUTO;
+
+	rt = of_property_read_bool(rpdev->dev.of_node, "qcom,low-latency");
+
+	size = of_property_count_u32_elems(rpdev->dev.of_node,
+					   "qcom,no-wake-svc");
+	if (size > 0) {
+		svc_arr.size = size;
+		svc_arr.arr = kcalloc(size, sizeof(u32), GFP_KERNEL);
+		if (!svc_arr.arr)
+			return -ENOMEM;
+		rc = of_property_read_u32_array(rpdev->dev.of_node,
+						"qcom,no-wake-svc",
+						svc_arr.arr, size);
+		if (rc) {
+			kfree(svc_arr.arr);
+			return rc;
+		}
+	}
 
 	dev_set_drvdata(&rpdev->dev, qdev);
+
+	rc = qrtr_endpoint_register(&qdev->ep, net_id, rt, &svc_arr);
+	kfree(svc_arr.arr);
+	if (rc) {
+		dev_set_drvdata(&rpdev->dev, NULL);
+		return rc;
+	}
 
 	dev_dbg(&rpdev->dev, "Qualcomm SMD QRTR driver probed\n");
 
