@@ -1404,12 +1404,10 @@ enum WALT_DEBUG_FEAT {
 #define walt_debug_bitmask_panic(x) (1UL << x)
 #define walt_debug_bitmask_print(x) (1UL << (x + WALT_DEBUG_FEAT_NR))
 
-/* setup initial values, bug and print on upstream and walt, ignore noncritical */
+/* setup initial values: print upstream/walt anomalies without panicking on 6.18 bring-up */
 #define walt_debug_initial_values()			\
 	(WALT_PANIC_SENTINEL |				\
-	 walt_debug_bitmask_panic(WALT_BUG_UPSTREAM) |	\
 	 walt_debug_bitmask_print(WALT_BUG_UPSTREAM) |	\
-	 walt_debug_bitmask_panic(WALT_BUG_WALT) |	\
 	 walt_debug_bitmask_print(WALT_BUG_WALT))
 
 /* least significant nibble is the bug feature itself */
