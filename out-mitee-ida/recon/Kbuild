@@ -1,0 +1,3 @@
+obj-m := mitee_dlkm.o
+mitee_dlkm-y := mitee_client.o mitee_core.o mitee_memory.o mitee_msg_queue.o mitee_msgq_control.o mitee_msgq_device.o mitee_msgq_ops.o mitee_msgq_owner.o mitee_msgq_platform.o mitee_msgq_receiver.o mitee_params.o mitee_probe.o mitee_rpc.o mitee_rpc_i2c.o mitee_secure_mem.o mitee_shm.o mitee_smc_notify.o mitee_supp.o mitee_tasks.o mitee_tee_ops.o mitee_tee_shm_compat.o mitee_tui.o mitee_tui_shm.o mitee_yield.o
+ccflags-y += -I$(src)
