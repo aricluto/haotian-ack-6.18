@@ -390,7 +390,6 @@ static void walt_find_best_target(struct sched_domain *sd,
 
 		if (cluster)
 			cpumask_copy(&clus_cpumask, &cluster->cpus);
-		plat_game_skip_cpus(&skip_cpumask);
 		margs.min_task_util = min_task_util;
 		margs.skip_cpumask = &skip_cpumask;
 		margs.start_clus_cpumask = &clus_cpumask;
@@ -398,6 +397,12 @@ static void walt_find_best_target(struct sched_domain *sd,
 		margs.cpu_halt_cpumask = cpu_halt_mask;
 		margs.order_index = order_index;
 		margs.end_index = end_index;
+		/* Keep stock call order (plat_game_skip_cpus uses a separate mask). */
+		{
+			cpumask_t game_reserve_cpus = { CPU_BITS_NONE };
+
+			plat_game_skip_cpus(&game_reserve_cpus);
+		}
 		game_cpu = plat_game_choose_cpu_fastpath(p, &margs,
 							 &should_skip);
 		if (game_cpu >= 0 && game_cpu < nr_cpu_ids &&

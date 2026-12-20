@@ -2844,24 +2844,28 @@ void walt_update_task_ravg(struct task_struct *p, struct rq *rq, int event,
 
 	{
 		unsigned int fstat = 0;
-		u64 pkg_load = 0;
+		u64 pkg_delta = 0;
+		u64 pkg_load;
 
-		if (p == rq->curr)
+		if (event == PICK_NEXT_TASK) {
+			if (!walt_is_idle_task(p) && rq->curr != rq->idle)
+				pkg_delta = irqtime;
+		} else if (wallclock >= wts->mark_start) {
+			pkg_delta = wallclock - wts->mark_start;
+		}
+		pkg_load = (wrq->task_exec_scale * pkg_delta) >> 10;
+		if (wts->load_boost && wts->grp && wts->grp->skip_min)
+			pkg_load = ((u64)(wts->boosted_task_load + 1024) *
+				    pkg_load) >> 10;
+		plat_update_pkg_load(p, cpu_of(rq), 1, wallclock, pkg_load);
+
+		if (account_busy_for_task_demand(rq, p, event))
 			fstat |= 4;
 		if (account_busy_for_cpu_time(rq, p, irqtime, event))
 			fstat |= 2;
 		if (atomic_read(&rq->nr_iowait))
 			fstat |= 8;
 		plat_update_frame_load(p, rq, fstat, wallclock, irqtime, event);
-
-		if (wallclock >= wts->mark_start) {
-			pkg_load = (wrq->task_exec_scale *
-				    (wallclock - wts->mark_start)) >> 10;
-			if (wts->boost && wts->grp && wts->grp->skip_min)
-				pkg_load = ((u64)(wts->boost + 1024) *
-					    pkg_load) >> 10;
-		}
-		plat_update_pkg_load(p, cpu_of(rq), 1, wallclock, pkg_load);
 	}
 
 	if (event == PUT_PREV_TASK && READ_ONCE(p->__state))
