@@ -34,7 +34,7 @@ COMMON_ARGS=(
   CONFIG_ARCH_SUN=y
 )
 
-all_keys=(ashmem sync_fence hw_fence msm_ext_display mmrm synx securemsm spu mitee_recon stm_nfc stm_st54se bt touch display graphics dsp camera eva audio_core rmnet_core rmnet_aps rmnet_offload rmnet_perf rmnet_perf_tether rmnet_sch rmnet_wlan smem_mailbox wlan_platform rmnet_mem dataipa wlan)
+all_keys=(ashmem sync_fence hw_fence msm_ext_display mmrm synx securemsm spu mitee_recon stm_nfc stm_st54se bt touch display graphics dsp camera eva video audio_core rmnet_core rmnet_aps rmnet_offload rmnet_perf rmnet_perf_tether rmnet_sch rmnet_wlan smem_mailbox wlan_platform rmnet_mem dataipa wlan)
 if [ "$#" -gt 0 ]; then
   keys=("$@")
 else
@@ -60,6 +60,7 @@ declare -A MODDIR=(
   [dsp]="$OOT/dsp-kernel"
   [camera]="$OOT/camera-kernel"
   [eva]="$OOT/eva-kernel/msm"
+  [video]="$OOT/video-driver/msm_video"
   [audio_core]="$OOT/audio-kernel"
   [mhi]="$OOT/mhi-host/host"
   [smem_mailbox]="$OOT/data-kernel/drivers/smem-mailbox"
@@ -121,6 +122,8 @@ EXTRA_VARS_FOR() {
       echo "CAMERA_KERNEL_ROOT=$OOT/camera-kernel KERNEL_ROOT=$KSRC MODNAME=camera" ;;
     eva)
       echo "EVA_ROOT=$OOT/eva-kernel" ;;
+    video)
+      echo "VIDEO_ROOT=$OOT/video-driver" ;;
     audio_core)
       echo "AUDIO_ROOT=$OOT/audio-kernel AUDIO_CORE_ONLY=1 KERNEL_SRC=$KSRC MODNAME=audio_core" ;;
     dsp)
@@ -164,7 +167,7 @@ for key in "${keys[@]}"; do
     kcflags="$kcflags -Wno-address-of-packed-member -Wno-error=address-of-packed-member -Wno-error=unused-but-set-variable -Wno-error=default-const-init-var-unsafe"
   fi
   case "$key" in
-    eva|rmnet_*|audio_core|spu|securemsm|stm_nfc|stm_st54se|bt)
+    eva|video|rmnet_*|audio_core|spu|securemsm|stm_nfc|stm_st54se|bt)
       kcflags="$kcflags -Wno-missing-prototypes -Wno-error=missing-prototypes" ;;
   esac
   echo "=== building OOT module: $key ($moddir) ==="
