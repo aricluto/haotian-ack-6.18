@@ -348,6 +348,20 @@ struct qcom_glink_smem *qcom_glink_smem_register(struct device *parent,
 
 	enable_irq(smem->irq);
 
+	/*
+	 * Downstream qcom_glink_native_probe() no longer sends the initial
+	 * GLINK_CMD_VERSION or registers rpmsg_chrdev; callers must invoke
+	 * qcom_glink_native_start() after enabling the IRQ.  SMEM edges
+	 * (ADSP/MSS/CDSP/SOCCP) skipped that call, leaving /dev/rpmsg* absent
+	 * and causing SSR recoveries to hang waiting for the remote VERSION.
+	 */
+	ret = qcom_glink_native_start(glink);
+	if (ret) {
+		disable_irq(smem->irq);
+		qcom_glink_native_remove(glink);
+		goto err_free_mbox;
+	}
+
 	return smem;
 
 err_free_mbox:
