@@ -678,7 +678,11 @@ static ssize_t inst_info_read(struct file *file, char __user *buf,
 			"type: %s\n", i == INPUT_PORT ?
 			"Output" : "Capture");
 		cur += write_str(cur, end - cur, "count: %u\n",
+#if (LINUX_VERSION_CODE >= KERNEL_VERSION(6, 8, 0))
+				vb2_get_num_buffers(inst->bufq[i].vb2q));
+#else
 				inst->bufq[i].vb2q->num_buffers);
+#endif
 
 		for (j = 0; j < f->fmt.pix_mp.num_planes; j++)
 			cur += write_str(cur, end - cur,

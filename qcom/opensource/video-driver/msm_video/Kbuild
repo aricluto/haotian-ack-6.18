@@ -52,13 +52,17 @@ msm_video-objs += $(VIDEO_DRIVER_REL_PATH)/platform/sun/src/msm_vidc_sun.o \
                   $(VIDEO_DRIVER_REL_PATH)/variant/iris35/src/msm_vidc_bus_iris35.o \
                   $(VIDEO_DRIVER_REL_PATH)/variant/iris35/src/msm_vidc_clock_iris35.o \
                   $(VIDEO_DRIVER_REL_PATH)/variant/iris35/src/msm_vidc_iris35.o \
-                  $(VIDEO_DRIVER_REL_PATH)/platform/tuna/src/msm_vidc_tuna.o \
-                  $(VIDEO_DRIVER_REL_PATH)/platform/kera/src/msm_vidc_kera.o \
                   $(VIDEO_DRIVER_REL_PATH)/variant/iris33/src/msm_vidc_buffer_iris33.o \
                   $(VIDEO_DRIVER_REL_PATH)/variant/iris33/src/msm_vidc_power_iris33.o \
                   $(VIDEO_DRIVER_REL_PATH)/variant/iris33/src/msm_vidc_bus_iris33.o \
                   $(VIDEO_DRIVER_REL_PATH)/variant/iris33/src/msm_vidc_clock_iris33.o \
                   $(VIDEO_DRIVER_REL_PATH)/variant/iris33/src/msm_vidc_iris33.o
+ifeq ($(CONFIG_MSM_VIDC_TUNA), y)
+msm_video-objs += $(VIDEO_DRIVER_REL_PATH)/platform/tuna/src/msm_vidc_tuna.o
+endif
+ifeq ($(CONFIG_MSM_VIDC_KERA), y)
+msm_video-objs += $(VIDEO_DRIVER_REL_PATH)/platform/kera/src/msm_vidc_kera.o
+endif
 endif
 
 msm_video-objs += $(VIDEO_DRIVER_REL_PATH)/platform/common/src/msm_vidc_platform.o \

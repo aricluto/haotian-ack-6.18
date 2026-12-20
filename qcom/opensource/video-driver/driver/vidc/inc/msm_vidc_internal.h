@@ -13,6 +13,7 @@
 #include <linux/spinlock.h>
 #include <linux/sync_file.h>
 #include <linux/dma-fence.h>
+#include <linux/vmalloc.h>
 #include <media/v4l2-dev.h>
 #include <media/v4l2-device.h>
 #include <media/v4l2-ioctl.h>

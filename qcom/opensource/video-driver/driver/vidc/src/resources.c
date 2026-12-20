@@ -407,7 +407,9 @@ static int __init_power_domains(struct msm_vidc_core *core)
 		d_vpr_h("%s: opp name %s\n", __func__, opp_tbl[cnt]);
 
 	/* populate opp power domains(for rails) */
+#if (LINUX_VERSION_CODE < KERNEL_VERSION(6, 18, 0))
 	rc = devm_pm_opp_attach_genpd(&core->pdev->dev, opp_tbl, &opp_vdevs);
+#endif
 	rc = -EINVAL;
 	if (rc)
 		return rc;

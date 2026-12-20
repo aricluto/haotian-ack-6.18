@@ -25,9 +25,13 @@
 #if defined(CONFIG_MSM_VIDC_SUN)
 #include "msm_vidc_sun.h"
 #include "msm_vidc_iris35.h"
-#include "msm_vidc_tuna.h"
-#include "msm_vidc_kera.h"
 #include "msm_vidc_iris33.h"
+#endif
+#if defined(CONFIG_MSM_VIDC_TUNA)
+#include "msm_vidc_tuna.h"
+#endif
+#if defined(CONFIG_MSM_VIDC_KERA)
+#include "msm_vidc_kera.h"
 #endif
 #if defined(CONFIG_MSM_VIDC_PINEAPPLE)
 #include "msm_vidc_pineapple.h"
@@ -120,7 +124,9 @@ static struct v4l2_ioctl_ops msm_v4l2_ioctl_ops_enc = {
 	.vidioc_dqbuf                   = msm_v4l2_dqbuf,
 	.vidioc_streamon                = msm_v4l2_streamon,
 	.vidioc_streamoff               = msm_v4l2_streamoff,
+#if (LINUX_VERSION_CODE < KERNEL_VERSION(6, 18, 0))
 	.vidioc_queryctrl               = msm_v4l2_queryctrl,
+#endif
 	.vidioc_querymenu               = msm_v4l2_querymenu,
 	.vidioc_subscribe_event         = msm_v4l2_subscribe_event,
 	.vidioc_unsubscribe_event       = msm_v4l2_unsubscribe_event,
@@ -162,7 +168,9 @@ static struct v4l2_ioctl_ops msm_v4l2_ioctl_ops_dec = {
 	.vidioc_dqbuf                   = msm_v4l2_dqbuf,
 	.vidioc_streamon                = msm_v4l2_streamon,
 	.vidioc_streamoff               = msm_v4l2_streamoff,
+#if (LINUX_VERSION_CODE < KERNEL_VERSION(6, 18, 0))
 	.vidioc_queryctrl               = msm_v4l2_queryctrl,
+#endif
 	.vidioc_querymenu               = msm_v4l2_querymenu,
 	.vidioc_subscribe_event         = msm_v4l2_subscribe_event,
 	.vidioc_unsubscribe_event       = msm_v4l2_unsubscribe_event,
@@ -233,11 +241,14 @@ static const struct msm_vidc_compat_handle compat_handle[] = {
 		.init_platform              = msm_vidc_init_platform_sun,
 		.init_iris                  = msm_vidc_init_iris35,
 	},
+#if defined(CONFIG_MSM_VIDC_TUNA)
 	{
 		.compat                     = "qcom,tuna-vidc",
 		.init_platform              = msm_vidc_init_platform_tuna,
 		.init_iris                  = msm_vidc_init_iris33,
 	},
+#endif
+#if defined(CONFIG_MSM_VIDC_KERA)
 	{
 		.compat                     = "qcom,kera-vidc",
 		.init_platform              = msm_vidc_init_platform_kera,
@@ -248,6 +259,7 @@ static const struct msm_vidc_compat_handle compat_handle[] = {
 		.init_platform              = msm_vidc_init_platform_kera,
 		.init_iris                  = msm_vidc_init_iris33,
 	},
+#endif
 #endif
 };
 
