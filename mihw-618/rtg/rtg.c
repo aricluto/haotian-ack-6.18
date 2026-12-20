@@ -31,7 +31,7 @@ struct walt_related_thread_group *get_related_thread_group(unsigned int grp_id)
 
 void os_cpu_get_group_prefer_cpus(struct task_struct *p, struct cpumask *prefer_cpus GKPAD(fcrc8dE3xKhqbX))
 {
-	struct walt_related_thread_group *grp = wts_of(p)->grp;
+	struct walt_related_thread_group *grp = READ_ONCE(wts_of(p)->grp);
 
 	if (grp && grp_prefer(grp))
 		cpumask_copy(prefer_cpus, &grp->rtg_prefer_cpus);
@@ -42,15 +42,15 @@ EXPORT_SYMBOL_GPL(os_cpu_get_group_prefer_cpus);
 
 unsigned long os_cpu_get_group_prefer_util(struct task_struct *p GKPAD(fcrcuCzuze7Nnl))
 {
-	struct walt_related_thread_group *grp = wts_of(p)->grp;
+	struct walt_related_thread_group *grp = READ_ONCE(wts_of(p)->grp);
 
-	return grp ? grp->rtg_util : 0;
+	return grp ? READ_ONCE(grp->rtg_util) : 0;
 }
 EXPORT_SYMBOL_GPL(os_cpu_get_group_prefer_util);
 
 bool os_cpu_is_task_prefer_cpu(struct task_struct *p, unsigned int cpu GKPAD(fcrccaoW4fdnbE))
 {
-	struct walt_related_thread_group *grp = wts_of(p)->grp;
+	struct walt_related_thread_group *grp = READ_ONCE(wts_of(p)->grp);
 
 	if (!grp || !grp_prefer(grp))
 		return true;
@@ -60,7 +60,7 @@ EXPORT_SYMBOL_GPL(os_cpu_is_task_prefer_cpu);
 
 bool os_cpu_can_migrate_task(struct task_struct *p, unsigned int src_cpu, unsigned int dst_cpu GKPAD(fcrcxJ4SXRkclU))
 {
-	struct walt_related_thread_group *grp = wts_of(p)->grp;
+	struct walt_related_thread_group *grp = READ_ONCE(wts_of(p)->grp);
 
 	if (!grp || !grp_prefer(grp))
 		return true;

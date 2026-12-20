@@ -401,7 +401,9 @@ static void walt_find_best_target(struct sched_domain *sd,
 		game_cpu = plat_game_choose_cpu_fastpath(p, &margs,
 							 &should_skip);
 		if (game_cpu >= 0 && game_cpu < nr_cpu_ids &&
-		    !should_skip) {
+		    !should_skip &&
+		    cpumask_test_cpu(game_cpu, p->cpus_ptr) &&
+		    cpu_active(game_cpu) && !cpu_halted(game_cpu)) {
 			cpumask_set_cpu(game_cpu, candidates);
 			goto out;
 		}
@@ -1581,8 +1583,17 @@ static void walt_cfs_replace_next_task_fair(void *unused, struct rq *rq, struct 
 	if (unlikely(walt_disabled))
 		return;
 
-	if (vip_sched_replace_next_task_fair_618(rq, p, prev))
-		return;
+	if (*p) {
+		struct task_struct *orig = *p;
+
+		if (vip_sched_replace_next_task_fair_618(rq, p, prev)) {
+			if (sched_proxy_exec() &&
+			    READ_ONCE((*p)->blocked_on.lock))
+				*p = orig;
+			else
+				return;
+		}
+	}
 
 	if ((*p) && (*p) != prev &&
 	    (((*p) != rq->curr && (*p)->on_cpu == 1) || (*p)->on_rq == 0 ||

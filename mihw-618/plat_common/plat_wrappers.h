@@ -202,7 +202,7 @@ int plat_game_choose_cpu_fastpath(struct task_struct *p, struct metis_choose_cpu
 
 	if (fn)
 		return fn(p, metis_args, should_skip);
-	return 0;
+	return -1;
 }
 EXPORT_SYMBOL_GPL(plat_game_choose_cpu_fastpath);
 

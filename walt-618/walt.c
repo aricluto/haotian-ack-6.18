@@ -3586,6 +3586,8 @@ static int update_preferred_cluster(struct walt_related_thread_group *grp,
 struct walt_related_thread_group*
 lookup_related_thread_group(unsigned int group_id)
 {
+	if (group_id >= MAX_NUM_CGROUP_COLOC_ID)
+		return NULL;
 	return related_thread_groups[group_id];
 }
 
@@ -4908,9 +4910,6 @@ static void android_rvh_enqueue_task(void *unused, struct rq *rq,
 	if (unlikely(walt_disabled))
 		return;
 
-	if (walt_fair_task(p))
-		vip_sched_enqueue_task_fair(rq, p, flags);
-
 	if (p->se.sched_delayed && !(flags & ENQUEUE_DELAYED))
 		return;
 
@@ -4932,6 +4931,9 @@ static void android_rvh_enqueue_task(void *unused, struct rq *rq,
 			 task_cpu(p), cpu_of(rq));
 		double_enqueue = true;
 	}
+
+	if (walt_fair_task(p) && !double_enqueue)
+		vip_sched_enqueue_task_fair(rq, p, flags);
 
 	wallclock = walt_rq_clock(rq);
 	if (wts->enqueue_after_migration != 0) {

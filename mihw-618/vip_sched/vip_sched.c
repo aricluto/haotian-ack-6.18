@@ -301,7 +301,7 @@ static int find_emerg_cpu(void)
 {
 	struct vip_rq *vrq;
 	int cpu, emerg = -1;
-	int trace_preempt, trace_nr_running;
+	int trace_preempt = 0, trace_nr_running = 0;
 	unsigned long flags;
 
 	for_each_online_cpu(cpu) {
@@ -366,12 +366,18 @@ static bool can_migrate_vip(struct task_struct *p, struct vip_task *vip,
 		goto done;
 	}
 
-	/* A delayed EEVDF entity is still on_rq but not in the CFS tree. */
-	if (!task_on_rq_queued(p) || p->se.sched_delayed ||
+	/* A delayed EEVDF entity is still on_rq but ineligible/not runnable. */
+	if (!is_fair_task(p) || !task_on_rq_queued(p) || p->se.sched_delayed ||
 	    !p->se.on_rq || !p->se.cfs_rq) {
 		reason = MIGRATE_NOT_ALLOW;
 		goto done;
 	}
+#ifdef CONFIG_CFS_BANDWIDTH
+	if (p->throttled) {
+		reason = MIGRATE_NOT_ALLOW;
+		goto done;
+	}
+#endif
 
 	/* No need to migrate a lower prio vip to this cpu */
 	if (vip->prio <= env->dst_vrq->h_prio) {
@@ -544,7 +550,8 @@ static void enqueue_vip_task(struct rq *rq, struct task_struct *p)
 	if (unlikely(!vip->entry.next || !vip->entry.prev))
 		INIT_LIST_HEAD(&vip->entry);
 
-	if (!vip->prio || !list_empty(&vip->entry))
+	if (!vip->prio || !list_empty(&vip->entry) ||
+	    !is_fair_task(p) || !p->se.cfs_rq)
 		return;
 
 	vrq = &per_cpu(vip_rq, cpu_of(rq));
@@ -583,7 +590,7 @@ static void dequeue_vip_task(struct rq *rq, struct task_struct *p)
 	if (unlikely(!vip->entry.next || !vip->entry.prev))
 		INIT_LIST_HEAD(&vip->entry);
 
-	if (!vip->prio || list_empty(&vip->entry))
+	if (list_empty(&vip->entry))
 		return;
 
 	vrq = &per_cpu(vip_rq, cpu_of(rq));
@@ -611,22 +618,31 @@ int set_vip_prio_locked(struct task_struct *p, int prio, bool set_orig)
 	/* rq lock must been held here */
 	lockdep_assert_rq_held(rq);
 
-	queued = is_fair_task(p) && task_on_rq_queued(p);
-	if (queued) {
+	vip = task_to_vip(p);
+	if (!vip)
+		return -EINVAL;
+
+	/* Always unlink before changing prio so a stale entry can never stick. */
+	if (vip->entry.next && vip->entry.prev && !list_empty(&vip->entry)) {
 		update_rq_clock(rq);
 		dequeue_vip_task(rq, p);
 	}
 
-	vip = task_to_vip(p);
-	if (!vip)
-		return -EINVAL;
 	vip->prio = prio;
 
 	if (set_orig)
 		vip->orig_prio = prio;
 
-	if (queued)
+	queued = prio && is_fair_task(p) && task_on_rq_queued(p) &&
+		 !p->se.sched_delayed && p->se.on_rq && p->se.cfs_rq;
+#ifdef CONFIG_CFS_BANDWIDTH
+	if (p->throttled)
+		queued = false;
+#endif
+	if (queued) {
+		update_rq_clock(rq);
 		enqueue_vip_task(rq, p);
+	}
 
 	trace_set_vip_prio(p->pid, vip->prio, vip->orig_prio);
 
@@ -813,7 +829,7 @@ bool vip_sched_replace_next_task_fair_618(struct rq *rq,
 	struct task_struct *task, *picked;
 	u64 now, wait_picked = 0, wait_vip;
 
-	if (list_empty(&vrq->vip_list))
+	if (list_empty(&vrq->vip_list) || !*p)
 		return false;
 
 	picked = *p;
@@ -825,9 +841,14 @@ bool vip_sched_replace_next_task_fair_618(struct rq *rq,
 	vip = list_first_entry(&vrq->vip_list, struct vip_task, entry);
 	task = vip_to_task(vip);
 
-	if (task && (!is_fair_task(task) || task->se.sched_delayed ||
-		!task->se.on_rq || !task->se.cfs_rq))
+	if (!task || !is_fair_task(task) || task->se.sched_delayed ||
+	    !task->se.on_rq || !task->se.cfs_rq ||
+	    !cpumask_test_cpu(cpu_of(rq), task->cpus_ptr))
 		return false;
+#ifdef CONFIG_CFS_BANDWIDTH
+	if (task->throttled)
+		return false;
+#endif
 
 	if (task && task != prev && (task->on_cpu == 1 ||
 		task->on_rq == 0 || task->on_rq == TASK_ON_RQ_MIGRATING ||

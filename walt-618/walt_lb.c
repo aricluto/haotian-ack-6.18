@@ -961,10 +961,8 @@ static void walt_newidle_balance(struct rq *this_rq,
 	help_min_cap = should_help_min_cap(this_cpu);
 	raw_spin_unlock(&this_rq->__lock);
 
-	if (vip_sched_newidle_balance(this_rq)) {
-		*pulled_task = 1;
+	if (vip_sched_newidle_balance(this_rq))
 		goto unlock;
-	}
 
 	/*
 	 * careful, we dropped the lock, and has to be acquired

@@ -77,6 +77,8 @@ struct walt_related_thread_group {
 	u64			last_update;
 	u64			downmigrate_ts;
 	u64			start_ktime_ts;
+	cpumask_t		rtg_prefer_cpus;
+	u64			rtg_util;
 };
 
 struct walt_task_struct {
