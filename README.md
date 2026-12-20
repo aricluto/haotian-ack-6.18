@@ -2,21 +2,30 @@
 
 Xiaomi 15 Pro (`haotian` / SM8750) — Android Common Kernel **6.18.39** bring-up.
 
-> **Status: WIP** — Daily-bootable core with `sched-walt`, `msm_video` hardware encode/decode (incl. HDR HEVC & 4K AV1 60fps), `rmnet_shs`/`rmnet_ctl`/`rmnet_core`, TEE/Weaver/lockscreen, Face Unlock SHM (`mifaced`), camera (all 4 sensors incl. 5x tele + EVA/CVP preview), audio/mic, vibration, Wi-Fi, 5G mobile data, Bluetooth, NFC tap, GLINK/ADSP, and root working.
-> Latest tested build: `6.18.39-4k-g2688f79f5bda` (slot `_a`, Android 15 / OS4.0.4.0 vendor, rebuilt KernelSU root, ~42s boot, `0` OOT CRC mismatches across 101 modules).
+> **Status: WIP** — Daily-bootable core with `sched-walt`, `mihw-618` Xiaomi/QTI scheduling/perf/memory stack (incl. `vip_sched`, `rtg`, `mi_game`, `perfmgr`, `sched-penalty`, `mi_mempool`, `xr_qi`/`xr_qs`, `millet_*`, `mpam*`, `dcvs_scmi`), `msm_video` hardware encode/decode (incl. HDR HEVC & 4K AV1 60fps), `rmnet_shs`/`rmnet_ctl`/`rmnet_core`, TEE/Weaver/lockscreen, Face Unlock SHM (`mifaced`), camera (all 4 sensors incl. 5x tele + EVA/CVP preview), audio/mic, vibration, Wi-Fi, 5G mobile data, Bluetooth, NFC tap, GLINK/ADSP, and root working.
+> Latest tested build: `6.18.39-4k-gbcaa716397f8` (slot `_a`, Android 15 / OS4.0.4.0 vendor, KernelSU root, **30.97s** boot, **526** built / **525** auto-loaded `.ko` modules, `0` Oops/panic/BUG/`Bad page state`).
 
 ## Branches
 
 | Branch | Purpose |
 | --- | --- |
-| `kernel-6.18` | GKI 6.18 core kernel (default branch, synced at `8727a54c5` + README) |
+| `kernel-6.18` | GKI 6.18 core kernel (default branch, synced at `a6756c627` + README) |
 | `sm8750-modules` | Out-of-tree Qualcomm / Xiaomi kernel modules (synced at `4ac793e`) |
-| `meta` | Build/pack scripts, configs, `walt-618/`, and authoritative `mitee_dlkm` (`out-mitee-ida/recon/`, synced at `63dc752`) |
+| `meta` | Build/pack scripts, configs, `walt-618/`, `mihw-618/`, and authoritative `mitee_dlkm` (`out-mitee-ida/recon/`, synced at `2b2a936`) |
 
 ## Working / Fixed
 
-- **Boot & Stability**: Boots cleanly to Android (`sys.boot_completed=1` in ~42s); `of_iommu` NULL crash and MiTEE stack-protector panic fixed. `TOTAL OOT CRC MISMATCHES: 0` across all 101 OOT `.ko` modules (build ordering fixed in `meta` `63dc752`).
-- **Scheduler (`sched-walt`)**: Ported to ACK 6.18 (`task_struct.android_vendor_data1` expanded to 64 `u64`s in `8727a54c5`, `walt-618/` on `meta` `52f3b36`..`8998f0b`); `policy0`/`policy6` both run `walt` governor. Fixed `PROXY_EXEC` / `EEVDF` bootloops and 3-pass audit CRITICAL/HIGH findings; `double enqueue/dequeue` reduced from `17,230` to `0`. Residual `ds > cra` root-caused to `core.c:2263`/`fair.c:5685` `sched_delayed` ordering and fixed locally in `meta` `60d941d` (pending next rebuild/flash).
+- **Boot & Stability**: Boots cleanly to Android (`sys.boot_completed=1` in **30.97s** with **525/526** modules auto-loaded); `Oops: 0`, `Kernel panic: 0`, `Bad page state: 0`, `vip replace: 0`, `double dequeue: 0`, real `BUG: 0` across real app launches (Settings, Camera, Gallery). `of_iommu` NULL crash and MiTEE stack-protector panic fixed.
+- **Scheduler (`sched-walt`)**: Ported to ACK 6.18 (`task_struct.android_vendor_data1` expanded to 64 `u64`s in `8727a54c5`, `walt-618/` on `meta` `52f3b36`..`e95f2df`); `policy0`/`policy6` both run `walt` governor. Fixed `PROXY_EXEC` / `EEVDF` bootloops, `sched_delayed` ordering (`60d941d`, `1a1dd18`), and aligned `fstat`, `pkg_load`, `metis_choose_cpu_args`, `plat_mi_set_next_freq`, and `plat_game_should_skip_migrate` against stock `sched-walt.ko` disassembly (`e95f2df`).
+- **Xiaomi / QTI `mihw-618/` Stack** (`meta` `2386220`..`2b2a936`, kernel exports & SCMI fix `a6756c627`):
+  - **28 module directories** ported and auto-loaded cleanly (`vendor_ramdisk` + `vendor_dlkm`): `plat_common`, `perf_actuator`, `mist`, `rtg`, `vip_sched`, `xr_qi`, `xr_qs`, `mpam*` (`cpu_mpam`, `platform_mpam`, `slc_mpam`, `mpam_msc*` — all 5 devices bound), `dcvs_scmi` (`qti_dmof_scmi`, `dynpf_scmi`, `cpufreq_stats_scmi_v2/v3`), `cdsprm`, `mem_hooks`/`mem-offline`, `mi_mempool`, `mi_wmark`, `dynamic_readahead`, `scene_swappiness`, `mi_dcvs_arbi`, `sched-penalty`, `perfmgr`, `mi_wq_dynamic_priority`, `millet_*` + `binder_gki`, `mi_game`.
+  - **Key 6.18 fixes verified**:
+    - `rtg` / `walt_related_thread_group` 16 B heap OOB (`88 B` in `kmalloc-96` vs `104 B`) and `vip_sched` `sched_delayed` / `rq->curr` lifecycle under `PROXY_EXEC` (`1a1dd18`, `94400b0`).
+    - `mi_mempool` returning frozen pages (`set_page_count(page, 0)`) to ACK 6.18's `__alloc_frozen_pages_noprof()` — cleared 52–60× `BUG: Bad page state: nonzero _refcount` (`94400b0`).
+    - `xr_qi` `binder_thread.task` offset (`0x1b8` → `0x1d8`) and `is_async`/`is_reply` flags updated for 6.18 (`2b2a936`).
+    - `qcom_scmi_vendor` passes `rx_size=0` to `xfer_get_init()` (`a6756c627`), fixing `-ERANGE` on 6.18 mailbox SCMI (`SCMI_SHMEM_MAX_PAYLOAD_SIZE=104`) and unblocking `mpam*` and `qti_dmof_scmi`.
+    - `millet_monitor` auto-starts cleanly with all 3 epoll sockets registered (no restart loop).
+    - `qcom_stats` DT match added for `qcom,rpmh-stats-v4` (`a6756c627`).
 - **Hardware Video (`msm_video`)**: Ported `sun/iris35` (`ae5d0f9`, `ac1dd5c` metadata `q->lock` fix); `/dev/video32` & `/dev/video33` bound to `aa00000.qcom,vidc`.
   - **Encode**: `screenrecord --size 1280x720` (31KB MP4 via VPU35, zero `vb2_queue_init` errors).
   - **Decode**: Verified in `tv.danmaku.bili` — **HDR HEVC 60fps** (`c2.qti.hevc.decoder`, `DISPLAY_P3` / `Dynamice_range HDR`, `12763/12752` frames clean close) and **4K AV1 60fps** (`c2.qti.av1.decoder`, SDR), both `Render:300(Avg:16ms), Drop:0`, `+0` steady-state missed frames, zero `iommu`/`kgsl`/`vb2` errors.
@@ -40,9 +49,9 @@ Xiaomi 15 Pro (`haotian` / SM8750) — Android Common Kernel **6.18.39** bring-u
 | Priority | Area | Status / Notes |
 | --- | --- | --- |
 | Low | **ADSP `SNS_SEE_L_*` I2C timeout** | Intermittent `sns_com_port_i2c.c:257: I2C_ERROR_TRANSFER_TIMEOUT` (4 crashes in `0..502s`, then 0 crashes over ~15 min incl. 3 min Dozing with `LPI +4`). Ruled out `adsp_sleepmon`, `proxy_consumer`, missing modules, and AP TLMM pinmux. Next A/B if it recurs: KSU overlay `enable_island=0` in `sm8750_power_0.json`. |
-| Low | **WALT `ds > cra` & `WALT-UG`** | `ds > cra` fixed locally (`meta` `60d941d`, pending rebuild/flash); 1 isolated `WALT-UG src_crs < task_contrib` seen (`walt.c:3995`). `walt_debug_initial_values()` (`walt-618/walt.h:1408`) stays print-only until verified clean. |
-| Low | **`qcom_stats` DT match** | `qcom_stats.ko` loaded but unbound (`qcom_stats.c` matches `qcom,rpmh-stats`; `haotian` DT uses `qcom,rpmh-stats-v4`). Minor stats-only issue. |
-| Planned | **MiCode SM8750 Modules** | Tier 1: `perfmgr` + `penalty.ko` + `msm_performance` + `dcvs_arbi`/`speed_touch` (plus missing DCVS bits); Tier 2: `mpam` (6 `.ko`) + `cdsprm` + `mem-hooks`/`mem-offline`/`llcc_perfmon`; Tier 3: `lz4asm`. |
+| Low | **WALT non-fatal `WALT-BUG` counters** | Occasional `pds > pds_sum` (early boot) and `src_crs/src_prs < task_contrib` warnings remain print-only (`walt_debug_initial_values()`). |
+| Low | **`mihw-618` follow-up checks** | Longer soak test (≥3 min post-boot on full stack), `perfmgr` ioctl verification, `dynpf_scmi` / `cpufreq_stats_scmi_v2` userspace interface check, and `millet_monitor` `getopt` AVC / single `HANDSHK send_fail: 1`. |
+| Planned | **Additional SM8750 Modules** | Offline gap inventory of remaining non-debug Xiaomi/QTI scheduling, perf, and memory modules (incl. `lz4asm`). |
 | Low | **Unverified peripherals** | Camera full CIT/video/photo re-test (incl. 5x tele), face unlock UI enrollment/recognition, headphone jack, OTG, wireless/reverse charging, DP output, magnetic hall sensor. |
 
 ## Build Guide
