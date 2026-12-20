@@ -31,6 +31,7 @@ static u64 g_vip_wait_time_thres = 3000000; /* stock .data initial value (0x2dc6
 
 struct vip_stats {
 	atomic_t nr_running;
+	atomic_t replace_bad_state;
 };
 static struct vip_stats sys_vip_stats;
 
@@ -394,8 +395,9 @@ done:
 static int vip_balance(int this_cpu, struct rq *this_rq)
 {
 	struct task_struct *p;
-	struct vip_task *tmp;
+	struct vip_task *tmp, *next;
 	unsigned long flags;
+	bool removed = false;
 
 	struct vb_env env = {
 		.dst_rq = this_rq,
@@ -415,16 +417,25 @@ static int vip_balance(int this_cpu, struct rq *this_rq)
 	env.src_vrq = &per_cpu(vip_rq, env.src_cpu);
 
 	/* Migate vip task from low to high priority */
-	list_for_each_entry_reverse(tmp, &env.src_vrq->vip_list,
+	list_for_each_entry_safe_reverse(tmp, next, &env.src_vrq->vip_list,
 						entry) {
 		p = vip_to_task(tmp);
-		if (unlikely(task_cpu(p) != env.src_cpu))
+		if (unlikely(task_cpu(p) != env.src_cpu || !is_vip_task(p))) {
+			list_del_init(&tmp->entry);
+			if (env.src_vrq->nr_running > 0)
+				env.src_vrq->nr_running--;
+			if (atomic_dec_if_positive(&sys_vip_stats.nr_running) < 0)
+				WARN_ON_ONCE(1);
+			removed = true;
 			continue;
+		}
 		if (can_migrate_vip(p, tmp, &env)) {
 			env.task = p;
 			break;
 		}
 	}
+	if (removed)
+		env.src_vrq->h_prio = vip_rq_highest_prio(env.src_vrq);
 
 	if (env.task)
 		vip_detach_task(env.task, env.src_rq, env.dst_rq);
@@ -517,6 +528,10 @@ static void enqueue_vip_task(struct rq *rq, struct task_struct *p)
 	if (!vip)
 		return;
 
+	if (unlikely(task_cpu(p) != cpu_of(rq)))
+		WARN_ONCE(1, "vip enqueue cpu mismatch: pid=%d task_cpu=%d rq_cpu=%d\n",
+				p->pid, task_cpu(p), cpu_of(rq));
+
 	/* task_struct data is zeroed on allocation; tolerate a missed vip_init_task. */
 	if (unlikely(!vip->entry.next || !vip->entry.prev))
 		INIT_LIST_HEAD(&vip->entry);
@@ -553,6 +568,10 @@ static void dequeue_vip_task(struct rq *rq, struct task_struct *p)
 	if (!vip)
 		return;
 
+	if (unlikely(task_cpu(p) != cpu_of(rq)))
+		WARN_ONCE(1, "vip dequeue cpu mismatch: pid=%d task_cpu=%d rq_cpu=%d\n",
+				p->pid, task_cpu(p), cpu_of(rq));
+
 	if (unlikely(!vip->entry.next || !vip->entry.prev))
 		INIT_LIST_HEAD(&vip->entry);
 
@@ -564,9 +583,13 @@ static void dequeue_vip_task(struct rq *rq, struct task_struct *p)
 	list_del_init(&vip->entry);
 
 	vrq->h_prio = vip_rq_highest_prio(vrq);
-	vrq->nr_running--;
+	if (WARN_ON_ONCE(vrq->nr_running <= 0))
+		vrq->nr_running = 0;
+	else
+		vrq->nr_running--;
 
-	atomic_dec(&sys_vip_stats.nr_running);
+	if (atomic_dec_if_positive(&sys_vip_stats.nr_running) < 0)
+		WARN_ON_ONCE(1);
 
 	trace_queue_vip_task(false, cpu_of(rq), vrq, p->pid);
 }
@@ -734,9 +757,12 @@ void vip_sched_replace_next_task_fair(struct rq *rq, struct task_struct **p,
 	vip = list_first_entry(&vrq->vip_list, struct vip_task, entry);
 	task = vip_to_task(vip);
 
-	if (task && task != prev && (task->on_cpu == 1 || task->on_rq == 0 ||
+	if (task && (!is_fair_task(task) || task->se.sched_delayed ||
+		!task->se.cfs_rq ||
+		(task != prev && (task->on_cpu == 1 || task->on_rq == 0 ||
 		task->on_rq == TASK_ON_RQ_MIGRATING ||
-		task_cpu(task) != cpu_of(rq))) {
+		task_cpu(task) != cpu_of(rq))))) {
+		atomic_inc(&sys_vip_stats.replace_bad_state);
 		panic("replace task error, pid=%d, on_cpu=%d, on_rq=%d, task_cpu=%d, cpu=%d\n",
 				task->pid, task->on_cpu, task->on_rq, task_cpu(task), cpu_of(rq));
 	}
@@ -789,12 +815,18 @@ bool vip_sched_replace_next_task_fair_618(struct rq *rq,
 	vip = list_first_entry(&vrq->vip_list, struct vip_task, entry);
 	task = vip_to_task(vip);
 
-	if (task && task != prev && (task->on_cpu == 1 || task->on_rq == 0 ||
+	if (task && (!is_fair_task(task) || task->se.sched_delayed ||
+		!task->se.cfs_rq ||
+		(task != prev && (task->on_cpu == 1 || task->on_rq == 0 ||
 		task->on_rq == TASK_ON_RQ_MIGRATING ||
-		task_cpu(task) != cpu_of(rq))) {
-		WARN_ONCE(1, "vip replace task error, pid=%d, on_cpu=%d, on_rq=%d, task_cpu=%d, cpu=%d\n",
+		task_cpu(task) != cpu_of(rq))))) {
+		atomic_inc(&sys_vip_stats.replace_bad_state);
+		WARN_ONCE(1, "vip replace task error, pid=%d, on_cpu=%d, on_rq=%d, delayed=%d, task_cpu=%d, cpu=%d\n",
 				task->pid, task->on_cpu, task->on_rq,
-				task_cpu(task), cpu_of(rq));
+				task->se.sched_delayed, task_cpu(task),
+				cpu_of(rq));
+		trace_vip_replace_next_task(task, vip ? vip->prio : 0,
+				picked ? picked->pid : -1, 0);
 		return false;
 	}
 

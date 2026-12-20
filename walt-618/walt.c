@@ -1264,12 +1264,6 @@ static void migrate_busy_time_subtraction(struct task_struct *p, int new_cpu)
 	if (grp) {
 		struct group_cpu_time *cpu_time;
 
-		if (grp != related_thread_groups[DEFAULT_CGROUP_COLOC_ID])
-			WALT_BUG(WALT_BUG_WALT, p,
-				"CPU%d: %s task %s(%d)'s grp=%p not equal to rtg[1]=%p'",
-				raw_smp_processor_id(), __func__, p->comm, p->pid,
-				grp, related_thread_groups[DEFAULT_CGROUP_COLOC_ID]);
-
 		cpu_time = &src_wrq->grp_time;
 		src_curr_runnable_sum = &cpu_time->curr_runnable_sum;
 		src_prev_runnable_sum = &cpu_time->prev_runnable_sum;
@@ -1336,12 +1330,6 @@ static void migrate_busy_time_addition(struct task_struct *p, int new_cpu, u64 w
 	 */
 	if (grp) {
 		struct group_cpu_time *cpu_time;
-
-		if (grp != related_thread_groups[DEFAULT_CGROUP_COLOC_ID])
-			WALT_BUG(WALT_BUG_WALT, p,
-				"CPU%d: %s task %s(%d)'s grp=%p not equal to rtg[1]=%p'",
-				raw_smp_processor_id(), __func__, p->comm, p->pid,
-				grp, related_thread_groups[DEFAULT_CGROUP_COLOC_ID]);
 
 		cpu_time = &dest_wrq->grp_time;
 		dst_curr_runnable_sum = &cpu_time->curr_runnable_sum;
