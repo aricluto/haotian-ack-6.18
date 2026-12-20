@@ -170,6 +170,9 @@ for key in "${keys[@]}"; do
   make -C "$KSRC" "${args[@]}" -j"$JOBS" modules
   # stage artifacts
   while IFS= read -r ko; do
+    if [ "$key" = "mitee_recon" ] && [ "$(basename "$ko")" != "mitee_dlkm.ko" ]; then
+      continue
+    fi
     rel=${ko#"$moddir"/}
     mkdir -p "$STAGE/$key/$(dirname "$rel")"
     cp -f "$ko" "$STAGE/$key/$rel"
