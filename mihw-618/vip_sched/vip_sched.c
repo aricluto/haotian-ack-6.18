@@ -785,7 +785,8 @@ void vip_sched_replace_next_task_fair(struct rq *rq, struct task_struct **p,
 		!task->se.on_rq || !task->se.cfs_rq))
 		return;
 
-	if (task && task != prev && (task->on_cpu == 1 ||
+	if (task && task != prev &&
+		((task != rq->curr && task->on_cpu == 1) ||
 		task->on_rq == 0 || task->on_rq == TASK_ON_RQ_MIGRATING ||
 		task_cpu(task) != cpu_of(rq))) {
 		atomic_inc(&sys_vip_stats.replace_bad_state);
@@ -850,7 +851,8 @@ bool vip_sched_replace_next_task_fair_618(struct rq *rq,
 		return false;
 #endif
 
-	if (task && task != prev && (task->on_cpu == 1 ||
+	if (task && task != prev &&
+		((task != rq->curr && task->on_cpu == 1) ||
 		task->on_rq == 0 || task->on_rq == TASK_ON_RQ_MIGRATING ||
 		task_cpu(task) != cpu_of(rq))) {
 		atomic_inc(&sys_vip_stats.replace_bad_state);

@@ -213,7 +213,7 @@ static inline struct page *mi_dynamic_page_pool_remove(struct mi_dynamic_page_po
 	spin_lock_irqsave(&pool->lock, flags);
 	page = list_first_entry_or_null(&pool->list, struct page, lru);
 	if (page) {
-		list_del(&page->lru);
+		list_del_init(&page->lru);
 		mod_node_page_state(page_pgdat(page), NR_KERNEL_MISC_RECLAIMABLE,
 			    -(1 << pool->order));
 		spin_unlock_irqrestore(&pool->lock, flags);
@@ -493,6 +493,13 @@ static struct page *mi_dynamic_page_pool_alloc(int order, struct mi_dynamic_page
 			}
 			if (page && order && (gfp_mask & __GFP_COMP))
 				prep_compound_page(page, order);
+			/*
+			 * ACK 6.18 bypass hooks run inside __alloc_frozen_pages_noprof(),
+			 * which expects frozen pages (_refcount == 0). Non-frozen callers
+			 * call set_page_refcounted() after it returns.
+			 */
+			if (page)
+				set_page_count(page, 0);
 			if (pg_mi_mempool->refill_worker != NULL &&
 				mi_dynamic_page_pool_below_lowmark(pool) &&
 				!check_last_refill_time_interval() &&
