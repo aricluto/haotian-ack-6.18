@@ -7,6 +7,7 @@
 #include <linux/overflow.h>
 #include <linux/tee_core.h>
 #include <linux/tee_drv.h>
+#include <linux/vmalloc.h>
 #include "mitee_tee_shm_compat.h"
 
 static int mitee_shm_fop_release(struct inode *inode, struct file *filp)
@@ -24,14 +25,17 @@ static int mitee_shm_fop_mmap(struct file *filp, struct vm_area_struct *vma)
 
 	if (shm->flags & (TEE_SHM_USER_MAPPED | TEE_SHM_DMA_BUF))
 		return -EINVAL;
-	if (!(shm->flags & TEE_SHM_POOL))
-		return -EINVAL;
 	if (check_add_overflow(vma->vm_pgoff, vma_pages(vma), &end_pgoff) ||
 	    end_pgoff > (shm->size >> PAGE_SHIFT))
 		return -EINVAL;
-	return remap_pfn_range(vma, vma->vm_start,
-			       (shm->paddr >> PAGE_SHIFT) + vma->vm_pgoff,
-			       size, vma->vm_page_prot);
+	if (shm->flags & TEE_SHM_POOL)
+		return remap_pfn_range(vma, vma->vm_start,
+				       (shm->paddr >> PAGE_SHIFT) + vma->vm_pgoff,
+				       size, vma->vm_page_prot);
+	if ((shm->flags & TEE_SHM_DYNAMIC) && shm->kaddr &&
+	    is_vmalloc_addr(shm->kaddr))
+		return remap_vmalloc_range(vma, shm->kaddr, vma->vm_pgoff);
+	return -EINVAL;
 }
 
 static const struct file_operations mitee_tee_shm_fops = {

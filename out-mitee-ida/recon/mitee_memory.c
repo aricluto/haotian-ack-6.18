@@ -124,6 +124,20 @@ struct tee_shm *mitee_memory_alloc_owned(struct tee_context *ctx, size_t size)
 		tee_shm_put(shm);
 		shm = ERR_PTR(-EINVAL);
 	}
+	if (!IS_ERR(shm) && shm->id < 0) {
+		struct tee_device *teedev = ctx->teedev;
+		int id;
+
+		mutex_lock(&teedev->mutex);
+		id = idr_alloc(&teedev->idr, shm, 1, 0, GFP_KERNEL);
+		mutex_unlock(&teedev->mutex);
+		if (id < 0) {
+			tee_shm_put(shm);
+			shm = ERR_PTR(id);
+		} else {
+			shm->id = id;
+		}
+	}
 	mitee_vm_backing_put(backing);
 	return shm;
 }
@@ -271,11 +285,11 @@ int mitee_memory_register(struct tee_context *ctx, struct tee_shm *shm,
 		list_for_each_entry(backing, &reg->pending_vm, pending) {
 			if (backing->ctx == ctx &&
 			    backing->addr == (void *)start &&
-			    backing->size == shm->size &&
-			    shm->kaddr == (void *)start) {
+			    backing->size == shm->size) {
 				backing->closing = true;
 				refcount_inc(&backing->refs);
 				mem->owned_vm = backing;
+				shm->kaddr = backing->addr;
 				list_del(&backing->pending);
 				break;
 			}
