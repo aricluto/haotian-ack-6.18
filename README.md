@@ -45,6 +45,77 @@ Xiaomi 15 Pro (`haotian` / SM8750) — Android Common Kernel **6.18.39** bring-u
 | Planned | **MiCode SM8750 Modules** | Tier 1: `perfmgr` + `penalty.ko` + `msm_performance` + `dcvs_arbi`/`speed_touch` (plus missing DCVS bits); Tier 2: `mpam` (6 `.ko`) + `cdsprm` + `mem-hooks`/`mem-offline`/`llcc_perfmon`; Tier 3: `lz4asm`. |
 | Low | **Unverified peripherals** | Camera full CIT/video/photo re-test (incl. 5x tele), face unlock UI enrollment/recognition, headphone jack, OTG, wireless/reverse charging, DP output, magnetic hall sensor. |
 
+## Build Guide
+
+### 1. Workspace Layout & Prerequisites
+
+Clone the three branches into a single root directory (scripts default to `ROOT=/home/aric/h17/gki-7.3`):
+
+```bash
+mkdir -p /home/aric/h17/gki-7.3 && cd /home/aric/h17/gki-7.3
+git clone -b meta https://github.com/aricluto/haotian-ack-6.18.git .
+git clone -b kernel-6.18 https://github.com/aricluto/haotian-ack-6.18.git kernel-6.18
+git clone -b sm8750-modules https://github.com/aricluto/haotian-ack-6.18.git sm8750-modules
+```
+
+Required tools and inputs:
+- **Toolchain**: Android Clang/LLVM (default in `build-oot-618.sh`: `/home/aric/h17/neoteric/prebuilts/clang/host/linux-x86/clang-r596125/bin`; optional `ccache`).
+- **Packing tools**: `unpack_bootimg`, `mkbootimg`, `avbtool`, `mkfs.erofs`, `lz4`, `cpio`, `python3`.
+- **Stock reference inputs**:
+  - Golden `modules.load` lists from stock `6.6.163` (`device/xiaomi/haotian-kernel`).
+  - Original stock `boot_a.img` and `vendor_boot_a.img` backups (used as header/DTB/bootconfig/non-module ramdisk skeletons by `pack-images-618.py`).
+
+### 2. Core GKI 6.18 Kernel & In-Tree Modules
+
+Commit any kernel/OOT changes first so `vermagic` has no `-dirty` suffix.
+
+```bash
+export PATH=/home/aric/h17/neoteric/prebuilts/clang/host/linux-x86/clang-r596125/bin:$PATH
+make -C kernel-6.18 O=../out-gki-bringup-618 \
+  ARCH=arm64 LLVM=1 LLVM_IAS=1 -j$(nproc) Image modules
+```
+
+(Uses the preconfigured `out-gki-bringup-618/.config`; keep `.config.gki-defconfig-base` alongside it for `gen-modules-load-618.py`.)
+
+### 3. Out-of-Tree Modules (incl. `sched-walt`, `msm_video`, `rmnet_shs`, `mitee_dlkm`)
+
+Build all OOT subsystems in dependency order (stages `.ko` + `Module.symvers` under `out-oot-618/`):
+
+```bash
+bash scripts/build-oot-618.sh
+```
+
+Or rebuild specific targets (`audio_core` must precede `bt`; `rmnet_mem` and `dataipa` must precede `rmnet_core`):
+
+```bash
+bash scripts/build-oot-618.sh walt video rmnet_mem dataipa rmnet_core
+```
+
+> Available keys: `ashmem`, `sync_fence`, `hw_fence`, `msm_ext_display`, `mmrm`, `synx`, `securemsm`, `spu`, `mitee_recon`, `walt`, `stm_nfc`, `stm_st54se`, `bt`, `touch`, `display`, `camera`, `eva`, `video`, `audio_core`, `dsp`, `graphics`, `mhi`, `smem_mailbox`, `wlan_platform`, `rmnet_mem`, `rmnet_core`, `dataipa`, `wlan`.
+
+### 4. Generate Module Staging & Dependency Tables
+
+```bash
+python3 scripts/gen-modules-load-618.py \
+  --golden /home/aric/haotian-backup/tree-2026-12-19/device/xiaomi/haotian-kernel
+```
+
+Verifies topological ordering (`0` cycles), no missing `.ko`, and matching `vermagic` across `vendor_ramdisk`, `system_dlkm`, and `vendor_dlkm`.
+
+### 5. Optional: KernelSU (`init_boot-ksu-auto.img`)
+
+Build `kernelsu.ko` (BakaSU `CONFIG_KSU=m CONFIG_KSU_TRACEPOINT_HOOK=y`) from a clean source copy against `out-gki-bringup-618` (using `KBUILD_MODPOST_WARN=1` and `MODULE_IMPORT_NS("ANDROID_GKI_VFS_internal_I_am_really_a_filesystem_and_am_NOT_a_driver")`), strip debug symbols with `llvm-strip -d`, verify `__versions` CRC match against `out-gki-bringup-618/Module.symvers`, and repack `init_boot-ksu-auto.img`.
+
+> Note: `scripts/prelink-kernelsu-618.py` and `scripts/inject-kernelsu-618.py` are legacy helpers for `vendor_ramdisk` injection; current builds load `kernelsu.ko` via `init_boot-ksu-auto.img`.
+
+### 6. Pack & Verify Images
+
+```bash
+python3 scripts/pack-images-618.py --verify
+```
+
+Outputs under `out-images-618/`: `boot.img`, `vendor_boot.img`, `system_dlkm.img`, `vendor_dlkm.img` (plus `init_boot-ksu-auto.img` when using KernelSU). `--verify` runs a full offline round-trip check (unpack, SHA256, AVB footer, cpio contents, `modules.load`, erofs, and SELinux xattrs).
+
 ## Flashing Notes
 
 - Always flash the full 5 `_a` partitions together (`boot_a`, `vendor_boot_a`, `init_boot_a`, `system_dlkm_a`, `vendor_dlkm_a`).
