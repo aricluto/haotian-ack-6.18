@@ -4859,6 +4859,9 @@ static void android_rvh_enqueue_task(void *unused, struct rq *rq,
 	if (unlikely(walt_disabled))
 		return;
 
+	if (p->se.sched_delayed && !(flags & ENQUEUE_DELAYED))
+		return;
+
 	walt_lockdep_assert_rq(rq, p);
 
 	if (flags & ENQUEUE_WAKEUP)
@@ -4949,7 +4952,7 @@ static void android_rvh_dequeue_task(void *unused, struct rq *rq,
 
 	walt_lockdep_assert_rq(rq, p);
 
-	if (flags & DEQUEUE_DELAYED)
+	if (p->se.sched_delayed)
 		return;
 
 	/*
