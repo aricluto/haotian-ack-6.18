@@ -5053,6 +5053,12 @@ static int cnss_pci_suspend(struct device *dev)
 			ret = -EAGAIN;
 			goto out;
 		}
+#if !IS_ENABLED(CONFIG_MHI_BUS_MISC)
+		cnss_pr_dbg("MHI fast suspend unavailable without CONFIG_MHI_BUS_MISC\n");
+		pci_priv->drv_connected_last = 0;
+		ret = -EAGAIN;
+		goto out;
+#endif
 	}
 
 	set_bit(CNSS_IN_SUSPEND_RESUME, &plat_priv->driver_state);
@@ -5276,6 +5282,11 @@ static int cnss_pci_runtime_suspend(struct device *dev)
 			cnss_pr_dbg("Firmware does not support non-DRV suspend, reject\n");
 			return -EAGAIN;
 		}
+#if !IS_ENABLED(CONFIG_MHI_BUS_MISC)
+		cnss_pr_dbg("MHI fast suspend unavailable without CONFIG_MHI_BUS_MISC\n");
+		pci_priv->drv_connected_last = 0;
+		return -EAGAIN;
+#endif
 	}
 
 	cnss_pr_vdbg("Runtime suspend start\n");
