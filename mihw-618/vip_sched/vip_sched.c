@@ -366,6 +366,12 @@ static bool can_migrate_vip(struct task_struct *p, struct vip_task *vip,
 		goto done;
 	}
 
+	/* A delayed EEVDF entity is still on_rq but not in the CFS tree. */
+	if (!task_on_rq_queued(p) || p->se.sched_delayed || !p->se.cfs_rq) {
+		reason = MIGRATE_NOT_ALLOW;
+		goto done;
+	}
+
 	/* No need to migrate a lower prio vip to this cpu */
 	if (vip->prio <= env->dst_vrq->h_prio) {
 		reason = MIGRATE_H_PRIO;
@@ -420,7 +426,8 @@ static int vip_balance(int this_cpu, struct rq *this_rq)
 	list_for_each_entry_safe_reverse(tmp, next, &env.src_vrq->vip_list,
 						entry) {
 		p = vip_to_task(tmp);
-		if (unlikely(task_cpu(p) != env.src_cpu || !is_vip_task(p))) {
+		if (unlikely(task_cpu(p) != env.src_cpu || !is_vip_task(p) ||
+			     !task_on_rq_queued(p))) {
 			list_del_init(&tmp->entry);
 			if (env.src_vrq->nr_running > 0)
 				env.src_vrq->nr_running--;
@@ -758,10 +765,12 @@ void vip_sched_replace_next_task_fair(struct rq *rq, struct task_struct **p,
 	task = vip_to_task(vip);
 
 	if (task && (!is_fair_task(task) || task->se.sched_delayed ||
-		!task->se.cfs_rq ||
-		(task != prev && (task->on_cpu == 1 || task->on_rq == 0 ||
-		task->on_rq == TASK_ON_RQ_MIGRATING ||
-		task_cpu(task) != cpu_of(rq))))) {
+		!task->se.cfs_rq))
+		return;
+
+	if (task && task != prev && (task->on_cpu == 1 ||
+		task->on_rq == 0 || task->on_rq == TASK_ON_RQ_MIGRATING ||
+		task_cpu(task) != cpu_of(rq))) {
 		atomic_inc(&sys_vip_stats.replace_bad_state);
 		panic("replace task error, pid=%d, on_cpu=%d, on_rq=%d, task_cpu=%d, cpu=%d\n",
 				task->pid, task->on_cpu, task->on_rq, task_cpu(task), cpu_of(rq));
@@ -816,10 +825,12 @@ bool vip_sched_replace_next_task_fair_618(struct rq *rq,
 	task = vip_to_task(vip);
 
 	if (task && (!is_fair_task(task) || task->se.sched_delayed ||
-		!task->se.cfs_rq ||
-		(task != prev && (task->on_cpu == 1 || task->on_rq == 0 ||
-		task->on_rq == TASK_ON_RQ_MIGRATING ||
-		task_cpu(task) != cpu_of(rq))))) {
+		!task->se.cfs_rq))
+		return false;
+
+	if (task && task != prev && (task->on_cpu == 1 ||
+		task->on_rq == 0 || task->on_rq == TASK_ON_RQ_MIGRATING ||
+		task_cpu(task) != cpu_of(rq))) {
 		atomic_inc(&sys_vip_stats.replace_bad_state);
 		WARN_ONCE(1, "vip replace task error, pid=%d, on_cpu=%d, on_rq=%d, delayed=%d, task_cpu=%d, cpu=%d\n",
 				task->pid, task->on_cpu, task->on_rq,
