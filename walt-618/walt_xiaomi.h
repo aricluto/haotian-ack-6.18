@@ -9,6 +9,19 @@ struct rq;
 struct sched_entity;
 struct cpufreq_policy;
 struct workqueue_struct;
+struct cpumask;
+struct mutex;
+struct mutex_waiter;
+struct list_head;
+struct metis_choose_cpu_args {
+	unsigned long min_task_util;
+	struct cpumask *skip_cpumask;
+	struct cpumask *start_clus_cpumask;
+	struct cpumask *render_clus_cpumask;
+	struct cpumask *cpu_halt_cpumask;
+	int order_index;
+	int end_index;
+};
 
 /* Provided by mihw-618/vip_sched. */
 extern void vip_init_task(struct task_struct *p);
@@ -52,10 +65,38 @@ extern int register_plat_func(unsigned int cmd, void *func);
 
 /* Provided by mihw-618/rtg. */
 extern bool os_cpu_is_task_prefer_cpu(struct task_struct *p, unsigned int cpu);
+extern bool os_cpu_can_migrate_task(struct task_struct *p,
+		unsigned int src_cpu, unsigned int dst_cpu);
+extern void os_cpu_get_group_prefer_cpus(struct task_struct *p,
+		struct cpumask *prefer_cpus);
+extern unsigned long os_cpu_get_group_prefer_util(struct task_struct *p);
+extern void os_cpu_init_rtg_grp_prefer_cpus(u8 prefer_cpus);
+
+/* Provided by mihw-618/xr_qi. */
+extern void os_cpu_android_vh_alter_mutex_list_add(void *unused,
+		struct mutex *lock, struct mutex_waiter *waiter,
+		struct list_head *list, bool *already_on_list);
 
 /* Provided by mihw-618/mist. */
 extern void mi_dflt_schedule_hook(void);
 extern void trigger_mist_load_tracking(struct workqueue_struct *migt_wq);
+
+/* Provided by mihw-618/plat_common. */
+extern bool plat_game_skip_cpus(struct cpumask *mi_game_reserve_cpus);
+extern bool plat_game_skip_cpus_rt(struct task_struct *p,
+		struct cpumask *mi_game_reserve_cpus);
+extern bool plat_game_should_skip_cpu_rt(struct task_struct *p, int cpu);
+extern bool plat_game_check_rt(struct task_struct *p);
+extern bool plat_game_vip_check(struct task_struct *p);
+extern int plat_game_choose_exclusive_cpus(struct task_struct *p);
+extern int plat_game_choose_cpu(struct task_struct *p);
+extern void plat_mi_game_find_energy_hook(struct task_struct *p,
+		bool *need_idle);
+extern void plat_mi_game_walt_get_indicies(struct task_struct *p,
+		int *order_index, int *end_index, int num_sched_clusters,
+		bool *skip_walt_indicies, bool *energy_eval_needed);
+extern int plat_game_choose_cpu_fastpath(struct task_struct *p,
+		struct metis_choose_cpu_args *args, bool *should_skip);
 
 /* Provided by walt-618/core_ctl.c and walt_cfs.c. */
 extern void core_ctl_update(void);

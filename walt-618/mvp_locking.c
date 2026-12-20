@@ -21,8 +21,15 @@ static void android_vh_alter_mutex_list_add(void *unused, struct mutex *lock,
 	if (unlikely(walt_disabled))
 		return;
 
-	if (!lock || !waiter || !list || list != &lock->wait_list ||
-	    list_empty(list) || waiter->ww_ctx)
+	if (!lock || !waiter || !list || !already_on_list)
+		return;
+
+	os_cpu_android_vh_alter_mutex_list_add(unused, lock, waiter,
+					      list, already_on_list);
+	if (*already_on_list)
+		return;
+
+	if (list != &lock->wait_list || list_empty(list) || waiter->ww_ctx)
 		return;
 
 	wts_waiter = (struct walt_task_struct *)

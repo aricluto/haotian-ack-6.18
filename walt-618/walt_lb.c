@@ -269,6 +269,9 @@ static inline bool _walt_can_migrate_task(struct task_struct *p, int dst_cpu,
 			return false;
 	}
 
+	if (!os_cpu_can_migrate_task(p, task_cpu(p), dst_cpu))
+		return false;
+
 	/* Don't detach task if dest cpu is halted */
 	if (cpu_halted(dst_cpu))
 		return false;
@@ -752,6 +755,9 @@ void walt_lb_tick(struct rq *rq)
 	if (new_cpu < 0)
 		goto out_unlock;
 
+	if (!os_cpu_can_migrate_task(p, prev_cpu, new_cpu))
+		goto out_unlock;
+
 	/* prevent active task migration to busy or same/lower capacity CPU */
 	if (!available_idle_cpu(new_cpu) || !check_for_higher_capacity(new_cpu, prev_cpu))
 		goto out_unlock;
@@ -831,6 +837,13 @@ static bool walt_balance_rt(struct rq *this_rq)
 		goto unlock;
 
 	if (!cpumask_test_cpu(this_cpu, p->cpus_ptr))
+		goto unlock;
+
+	if (arch_scale_cpu_capacity(this_cpu) <
+	    os_cpu_get_group_prefer_util(p))
+		goto unlock;
+
+	if (!os_cpu_can_migrate_task(p, src_cpu, this_cpu))
 		goto unlock;
 
 	if (task_on_cpu(src_rq, p) || walt_task_is_proxy_pinned(src_rq, p))
@@ -937,6 +950,9 @@ static void walt_newidle_balance(struct rq *this_rq,
 		goto rt_pulled;
 
 	if (!force_overload && !READ_ONCE(this_rq->rd->overloaded))
+		goto repin;
+
+	if (plat_game_should_skip_migrate(NULL, this_cpu))
 		goto repin;
 
 	if (atomic_read(&this_rq->nr_iowait) && !enough_idle)

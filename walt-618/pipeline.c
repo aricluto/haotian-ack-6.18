@@ -691,6 +691,10 @@ static inline bool is_prime_worthy(struct walt_task_struct *wts)
 		return true;
 
 	p = wts_to_ts(wts);
+	if (arch_scale_cpu_capacity(
+			cpumask_last(&cpu_array[0][num_sched_clusters - 2])) <
+	    os_cpu_get_group_prefer_util(p))
+		return true;
 
 	/*
 	 * Assume the first row of cpu arrays represents the order of clusters

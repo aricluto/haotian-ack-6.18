@@ -1293,6 +1293,7 @@ static inline int walt_find_and_choose_cluster_packing_cpu(int start_cpu, struct
 	struct walt_rq *wrq = &per_cpu(walt_rq, start_cpu);
 	struct walt_sched_cluster *cluster = wrq->cluster;
 	cpumask_t unhalted_cpus;
+	cpumask_t prefer_cpus;
 	int packing_cpu;
 
 	/* if idle_enough feature is not enabled */
@@ -1303,6 +1304,8 @@ static inline int walt_find_and_choose_cluster_packing_cpu(int start_cpu, struct
 
 	/* find all unhalted active cpus */
 	cpumask_andnot(&unhalted_cpus, cpu_active_mask, cpu_halt_mask);
+	os_cpu_get_group_prefer_cpus(p, &prefer_cpus);
+	cpumask_and(&unhalted_cpus, &unhalted_cpus, &prefer_cpus);
 
 	/* find all unhalted active cpus in this cluster */
 	cpumask_and(&unhalted_cpus, &unhalted_cpus, &cluster->cpus);

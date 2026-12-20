@@ -107,14 +107,25 @@ static void walt_rt_energy_aware_wake_cpu(struct task_struct *task, struct cpuma
 	int order_index = (boost_on_big && num_sched_clusters > 1) ? 1 : 0;
 	int end_index = 0;
 	bool best_cpu_lt = true;
+	bool skip_walt_indicies = false;
+	bool energy_eval_needed = false;
+	cpumask_t prefer_cpus = { CPU_BITS_NONE };
 
 	if (unlikely(walt_disabled))
 		return;
+
+	plat_mi_game_walt_get_indicies(task, &order_index, &end_index,
+			num_sched_clusters, &skip_walt_indicies,
+			&energy_eval_needed);
 
 	if (!ret)
 		return; /* No targets found */
 
 	rcu_read_lock();
+	os_cpu_get_group_prefer_cpus(task, &prefer_cpus);
+	if (!cpumask_empty(&prefer_cpus) &&
+	    cpumask_weight(&prefer_cpus) < nr_cpu_ids)
+		end_index = num_sched_clusters - 1;
 
 	if (soc_feat(SOC_ENABLE_SILVER_RT_SPREAD_BIT) && order_index == 0)
 		end_index = 1;
@@ -140,7 +151,8 @@ static void walt_rt_energy_aware_wake_cpu(struct task_struct *task, struct cpuma
 			util = cpu_util(cpu);
 
 			lt = (walt_low_latency_task(cpu_rq(cpu)->curr) ||
-				walt_nr_rtg_high_prio(cpu));
+				walt_nr_rtg_high_prio(cpu) ||
+				plat_game_check_rt(cpu_rq(cpu)->curr));
 
 			/*
 			 * When the best is suitable and the current is not,
@@ -211,6 +223,9 @@ static inline bool walt_rt_task_fits_capacity(struct task_struct *p, int cpu)
 	max_cap = uclamp_eff_value(p, UCLAMP_MAX);
 
 	cpu_cap = arch_scale_cpu_capacity(cpu);
+	if (!os_cpu_is_task_prefer_cpu(p, cpu) &&
+	    cpu_cap < os_cpu_get_group_prefer_util(p))
+		return false;
 
 	return cpu_cap >= min(min_cap, max_cap);
 }
@@ -253,6 +268,8 @@ static void walt_select_task_rq_rt(void *unused, struct task_struct *task, int c
 	int fastpath = NONE;
 	struct cpumask lowest_mask_reduced = { CPU_BITS_NONE };
 	struct walt_task_struct *wts;
+	cpumask_t reserve_cpus = { CPU_BITS_NONE };
+	bool skip_reserve = false;
 
 	if (unlikely(walt_disabled))
 		return;
@@ -266,6 +283,7 @@ static void walt_select_task_rq_rt(void *unused, struct task_struct *task, int c
 	this_cpu = raw_smp_processor_id();
 	this_cpu_rq = cpu_rq(this_cpu);
 	wts = (struct walt_task_struct *) task->android_vendor_data1;
+	skip_reserve = plat_game_skip_cpus_rt(task, &reserve_cpus);
 
 	/*
 	 * Respect the sync flag as long as the task can run on this CPU.
@@ -273,6 +291,8 @@ static void walt_select_task_rq_rt(void *unused, struct task_struct *task, int c
 	if (sysctl_sched_sync_hint_enable && cpu_active(this_cpu) && !cpu_halted(this_cpu) &&
 	    cpumask_test_cpu(this_cpu, task->cpus_ptr) &&
 	    cpumask_test_cpu(this_cpu, &wts->reduce_mask) &&
+	    !plat_game_should_skip_cpu_rt(task, this_cpu) &&
+	    os_cpu_is_task_prefer_cpu(task, this_cpu) &&
 	    walt_should_honor_rt_sync(this_cpu_rq, task, sync)) {
 		fastpath = SYNC_WAKEUP;
 		*new_cpu = this_cpu;
@@ -332,6 +352,11 @@ static void walt_select_task_rq_rt(void *unused, struct task_struct *task, int c
 	}
 
 	cpumask_and(&lowest_mask_reduced, lowest_mask, &wts->reduce_mask);
+	if (skip_reserve) {
+		cpumask_andnot(&lowest_mask_reduced, &lowest_mask_reduced,
+				&reserve_cpus);
+		cpumask_andnot(lowest_mask, lowest_mask, &reserve_cpus);
+	}
 	if (!cpumask_empty(&lowest_mask_reduced))
 		walt_rt_energy_aware_wake_cpu(task, &lowest_mask_reduced, ret, &target);
 	if (target == -1)
@@ -350,9 +375,15 @@ static void walt_select_task_rq_rt(void *unused, struct task_struct *task, int c
 	/* if backup or chosen cpu is halted, pick something else */
 	if (cpu_halted(*new_cpu)) {
 		cpumask_t non_halted;
+		cpumask_t prefer_cpus;
 
 		/* choose the lowest-order, unhalted, allowed CPU */
 		cpumask_andnot(&non_halted, task->cpus_ptr, cpu_halt_mask);
+		os_cpu_get_group_prefer_cpus(task, &prefer_cpus);
+		cpumask_and(&non_halted, &non_halted, &prefer_cpus);
+		if (cpumask_empty(&non_halted))
+			cpumask_andnot(&non_halted, task->cpus_ptr,
+					cpu_halt_mask);
 		target = cpumask_first(&non_halted);
 		if (target < nr_cpu_ids)
 			*new_cpu = target;
@@ -373,6 +404,8 @@ static void walt_rt_find_lowest_rq(void *unused, struct task_struct *sched_ctx,
 	int fastpath = 0;
 	struct walt_task_struct *wts;
 	struct cpumask lowest_mask_reduced = { CPU_BITS_NONE };
+	cpumask_t reserve_cpus = { CPU_BITS_NONE };
+	bool skip_reserve;
 
 	struct task_struct *aff_task = exec_ctx ? exec_ctx : sched_ctx;
 
@@ -380,6 +413,7 @@ static void walt_rt_find_lowest_rq(void *unused, struct task_struct *sched_ctx,
 		return;
 
 	wts = (struct walt_task_struct *) sched_ctx->android_vendor_data1;
+	skip_reserve = plat_game_skip_cpus_rt(sched_ctx, &reserve_cpus);
 
 	packing_cpu = walt_find_and_choose_cluster_packing_cpu(0, sched_ctx);
 	if (packing_cpu >= 0) {
@@ -401,6 +435,11 @@ static void walt_rt_find_lowest_rq(void *unused, struct task_struct *sched_ctx,
 	}
 
 	cpumask_and(&lowest_mask_reduced, lowest_mask, &wts->reduce_mask);
+	if (skip_reserve) {
+		cpumask_andnot(&lowest_mask_reduced, &lowest_mask_reduced,
+				&reserve_cpus);
+		cpumask_andnot(lowest_mask, lowest_mask, &reserve_cpus);
+	}
 	if (!cpumask_empty(&lowest_mask_reduced))
 		walt_rt_energy_aware_wake_cpu(sched_ctx, &lowest_mask_reduced, ret, best_cpu);
 	if (*best_cpu == -1)

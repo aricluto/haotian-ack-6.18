@@ -5732,6 +5732,21 @@ static void walt_init(struct work_struct *work)
 	}
 
 	walt_update_cluster_topology();
+	{
+		cpumask_t prefer_cpus = { CPU_BITS_NONE };
+		struct walt_sched_cluster *cluster;
+		int idx;
+		u8 prefer_mask;
+
+		for (idx = 0; idx < num_sched_clusters; idx++) {
+			cluster = sched_cluster[idx];
+			if (cluster && cluster->id > min_possible_cluster_id)
+				cpumask_or(&prefer_cpus, &prefer_cpus,
+					   &cluster->cpus);
+		}
+		prefer_mask = cpumask_bits(&prefer_cpus)[0];
+		os_cpu_init_rtg_grp_prefer_cpus(prefer_mask);
+	}
 	walt_remove_cpufreq_efficiencies_available();
 	walt_config();
 	walt_init_cycle_counter();

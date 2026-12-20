@@ -282,6 +282,10 @@ static inline bool walt_should_reject_fbt_cpu(struct walt_rq *wrq, struct task_s
 	if (is_reserved(cpu))
 		return true;
 
+	if (!os_cpu_is_task_prefer_cpu(p, cpu) &&
+	    arch_scale_cpu_capacity(cpu) < os_cpu_get_group_prefer_util(p))
+		return true;
+
 	if (sched_cpu_high_irqload(cpu))
 		return true;
 
@@ -314,6 +318,9 @@ bool select_prev_cpu_fastpath(int prev_cpu, int start_cpu, int order_index,
 		return false;
 
 	if (is_reserved(prev_cpu))
+		return false;
+
+	if (!os_cpu_is_task_prefer_cpu(p, prev_cpu))
 		return false;
 
 	valid_part_haltable_prev_cpu = cpumask_test_cpu(prev_cpu, &part_haltable_cpus) &&
@@ -370,6 +377,34 @@ static void walt_find_best_target(struct sched_domain *sd,
 	if (fbt_env->strict_max) {
 		stop_index = 0;
 		most_spare_wake_cap = LONG_MIN;
+	}
+
+	/* fast path for mi_game preferred CPU */
+	{
+		struct metis_choose_cpu_args margs;
+		struct walt_sched_cluster *cluster = cpu_cluster(start_cpu);
+		cpumask_t skip_cpumask = { CPU_BITS_NONE };
+		cpumask_t clus_cpumask = { CPU_BITS_NONE };
+		int game_cpu;
+		bool should_skip = false;
+
+		if (cluster)
+			cpumask_copy(&clus_cpumask, &cluster->cpus);
+		plat_game_skip_cpus(&skip_cpumask);
+		margs.min_task_util = min_task_util;
+		margs.skip_cpumask = &skip_cpumask;
+		margs.start_clus_cpumask = &clus_cpumask;
+		margs.render_clus_cpumask = &clus_cpumask;
+		margs.cpu_halt_cpumask = cpu_halt_mask;
+		margs.order_index = order_index;
+		margs.end_index = end_index;
+		game_cpu = plat_game_choose_cpu_fastpath(p, &margs,
+							 &should_skip);
+		if (game_cpu >= 0 && game_cpu < nr_cpu_ids &&
+		    !should_skip) {
+			cpumask_set_cpu(game_cpu, candidates);
+			goto out;
+		}
 	}
 
 	/* fast path for packing_cpu */
@@ -906,9 +941,13 @@ int walt_find_energy_efficient_cpu(struct task_struct *p, int prev_cpu,
 	struct walt_task_struct *wts;
 	int pipeline_cpu;
 	bool force_energy_eval = false;
+	bool skip_walt_indicies = false;
+
+	plat_mi_game_find_energy_hook(p, &need_idle);
 
 	if (walt_is_many_wakeup(sibling_count_hint) && prev_cpu != cpu &&
-			cpumask_test_cpu(prev_cpu, p->cpus_ptr))
+			cpumask_test_cpu(prev_cpu, p->cpus_ptr) &&
+			os_cpu_is_task_prefer_cpu(p, prev_cpu))
 		return prev_cpu;
 
 	if (unlikely(!cpu_array))
@@ -972,6 +1011,9 @@ int walt_find_energy_efficient_cpu(struct task_struct *p, int prev_cpu,
 
 	walt_get_indicies(p, &order_index, &end_index, task_boost, uclamp_boost,
 								&energy_eval_needed);
+	plat_mi_game_walt_get_indicies(p, &order_index, &end_index,
+			num_sched_clusters, &skip_walt_indicies,
+			&energy_eval_needed);
 	start_cpu = cpumask_first(&cpu_array[order_index][0]);
 
 	is_rtg = task_in_related_thread_group(p);
@@ -985,6 +1027,33 @@ int walt_find_energy_efficient_cpu(struct task_struct *p, int prev_cpu,
 
 	fbt_env.fastpath = 0;
 	fbt_env.need_idle = need_idle;
+
+	{
+		int exclusive_cpu = plat_game_choose_exclusive_cpus(p);
+
+		if (exclusive_cpu >= 0 && exclusive_cpu < nr_cpu_ids &&
+		    sched_boost_type != 2 &&
+		    cpumask_test_cpu(exclusive_cpu, p->cpus_ptr) &&
+		    cpu_active(exclusive_cpu) &&
+		    !cpu_halted(exclusive_cpu)) {
+			best_energy_cpu = exclusive_cpu;
+			goto unlock;
+		}
+	}
+
+	{
+		int game_cpu = plat_game_choose_cpu(p);
+
+		if (game_cpu >= 0 && game_cpu < nr_cpu_ids &&
+		    sched_boost_type != 2 &&
+		    cpumask_test_cpu(game_cpu, p->cpus_ptr) &&
+		    cpu_active(game_cpu) && !cpu_halted(game_cpu) &&
+		    plat_game_vip_check(p) &&
+		    !plat_game_vip_check(cpu_rq(game_cpu)->curr)) {
+			best_energy_cpu = game_cpu;
+			goto unlock;
+		}
+	}
 
 	if (sync && (need_idle || (is_rtg && curr_is_rtg)))
 		sync = 0;
@@ -1014,6 +1083,13 @@ int walt_find_energy_efficient_cpu(struct task_struct *p, int prev_cpu,
 
 	walt_find_best_target(NULL, candidates, p, &fbt_env, &force_energy_eval);
 
+	{
+		cpumask_t game_reserve_cpus = { CPU_BITS_NONE };
+
+		if (plat_game_skip_cpus(&game_reserve_cpus))
+			cpumask_andnot(candidates, candidates,
+				       &game_reserve_cpus);
+	}
 
 	/* Bail out if no candidate was found. */
 	weight = cpumask_weight(candidates);
