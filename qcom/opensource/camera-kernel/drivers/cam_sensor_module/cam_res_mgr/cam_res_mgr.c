@@ -10,6 +10,8 @@
 #include <linux/platform_device.h>
 #include <linux/slab.h>
 #include <linux/gpio.h>
+#include <linux/gpio/driver.h>
+#include <linux/of.h>
 #include "cam_debug_util.h"
 #include "cam_req_mgr_dev.h"
 #include "cam_res_mgr_api.h"
@@ -760,6 +762,44 @@ static int cam_res_mgr_shared_pinctrl_init(
 	return 0;
 }
 
+#define CAM_LEGACY_TLMM_GPIO_BASE 512
+
+static void cam_res_mgr_remap_legacy_tlmm_gpios(uint32_t *gpios, int count)
+{
+	struct device_node *tlmm_np;
+	struct gpio_device *gdev;
+	int tlmm_base, i;
+
+	tlmm_np = of_find_compatible_node(NULL, NULL, "qcom,sun-tlmm");
+	if (!tlmm_np)
+		return;
+
+	gdev = gpio_device_find_by_fwnode(of_fwnode_handle(tlmm_np));
+	of_node_put(tlmm_np);
+	if (!gdev)
+		return;
+
+	tlmm_base = gpio_device_get_base(gdev);
+	if (tlmm_base >= 0 && tlmm_base != CAM_LEGACY_TLMM_GPIO_BASE) {
+		for (i = 0; i < count; i++) {
+			u32 old_gpio = gpios[i];
+
+			if (old_gpio >= CAM_LEGACY_TLMM_GPIO_BASE) {
+				u32 hwnum = old_gpio - CAM_LEGACY_TLMM_GPIO_BASE;
+
+				if (!IS_ERR_OR_NULL(gpio_device_get_desc(gdev, hwnum))) {
+					gpios[i] = tlmm_base + hwnum;
+					CAM_INFO(CAM_RES,
+						"Remapped legacy TLMM gpio %u -> %u (base %d, hwnum %u)",
+						old_gpio, gpios[i], tlmm_base, hwnum);
+				}
+			}
+		}
+	}
+
+	gpio_device_put(gdev);
+}
+
 static int cam_res_mgr_parse_dt_shared_gpio(
 	struct device *dev)
 {
@@ -791,6 +831,9 @@ static int cam_res_mgr_parse_dt_shared_gpio(
 		CAM_ERR(CAM_RES, "Get shared gpio array failed.");
 		return -EINVAL;
 	}
+
+	cam_res_mgr_remap_legacy_tlmm_gpios(dt->shared_gpio,
+		dt->num_shared_gpio);
 
 	return rc;
 }
@@ -840,6 +883,9 @@ static int cam_res_mgr_parse_dt_shared_pinctrl_gpio(
 		CAM_ERR(CAM_RES, "Get shared pinctrl gpio array failed.");
 		return -EINVAL;
 	}
+
+	cam_res_mgr_remap_legacy_tlmm_gpios(dt->shared_pctrl_gpio,
+		dt->num_shared_pctrl_gpio);
 
 	for (i = 0; i < pinctrl_name_nodes; i++) {
 		rc = of_property_read_string_index(of_node,
