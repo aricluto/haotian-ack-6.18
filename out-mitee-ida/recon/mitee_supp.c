@@ -343,12 +343,6 @@ int mitee_supp_send(struct tee_context *ctx, u32 ret, u32 count,
 			err = -EINVAL;
 			goto unlock;
 		}
-		if ((req->params[i - meta].attr & ~1ULL) ==
-		    TEE_IOCTL_PARAM_ATTR_TYPE_MEMREF_OUTPUT &&
-		    params[i].u.memref.size > req->params[i - meta].u.memref.size) {
-			err = -EINVAL;
-			goto unlock;
-		}
 	}
 
 	if (!ret && req->shm_alloc) {
@@ -394,6 +388,9 @@ int mitee_supp_send(struct tee_context *ctx, u32 ret, u32 count,
 	err = 0;
 
 unlock:
+	if (err)
+		pr_warn_ratelimited("mitee_supp_send: rejected reply err=%d id=%d ret=0x%x count=%u\n",
+				    err, id, ret, count);
 	mutex_unlock(&supp->lock);
 	return err;
 }
