@@ -114,7 +114,7 @@ static void st54spi_set_power_gpio(struct st54spi_gpio_device *dev,
  *
  *  @return 0 on success, error code for failures.
  */
-long st54spi_gpio_dev_ioctl(struct file *pfile, unsigned int cmd, unsigned long arg)
+static long st54spi_gpio_dev_ioctl(struct file *pfile, unsigned int cmd, unsigned long arg)
 {
 	int ret = 0;
 	struct st54spi_gpio_device *st54spi_gpio_dev = pfile->private_data;
@@ -200,7 +200,9 @@ static int st54spi_gpio_dev_release(struct inode *inode, struct file *pfile)
 
 static const struct file_operations st54spi_gpio_dev_fops = {
 	.owner = THIS_MODULE,
+#if LINUX_VERSION_CODE < KERNEL_VERSION(6, 12, 0)
 	.llseek = no_llseek,
+#endif
 	.open = st54spi_gpio_dev_open,
 	.release = st54spi_gpio_dev_release,
 	.unlocked_ioctl = st54spi_gpio_dev_ioctl,
