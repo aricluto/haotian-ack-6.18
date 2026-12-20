@@ -1615,7 +1615,7 @@ static void walt_cfs_replace_next_task_fair(void *unused, struct rq *rq, struct 
 	if (!*p || !walt_fair_task(mvp) || !mvp->on_rq ||
 	    mvp->on_rq == TASK_ON_RQ_MIGRATING ||
 	    task_thread_info(mvp)->cpu != cpu_of(rq) ||
-	    mvp->se.sched_delayed ||
+	    mvp->se.sched_delayed || !mvp->se.on_rq || !mvp->se.cfs_rq ||
 	    (sched_proxy_exec() && READ_ONCE(mvp->blocked_on.lock)))
 		return;
 

@@ -367,7 +367,8 @@ static bool can_migrate_vip(struct task_struct *p, struct vip_task *vip,
 	}
 
 	/* A delayed EEVDF entity is still on_rq but not in the CFS tree. */
-	if (!task_on_rq_queued(p) || p->se.sched_delayed || !p->se.cfs_rq) {
+	if (!task_on_rq_queued(p) || p->se.sched_delayed ||
+	    !p->se.on_rq || !p->se.cfs_rq) {
 		reason = MIGRATE_NOT_ALLOW;
 		goto done;
 	}
@@ -765,7 +766,7 @@ void vip_sched_replace_next_task_fair(struct rq *rq, struct task_struct **p,
 	task = vip_to_task(vip);
 
 	if (task && (!is_fair_task(task) || task->se.sched_delayed ||
-		!task->se.cfs_rq))
+		!task->se.on_rq || !task->se.cfs_rq))
 		return;
 
 	if (task && task != prev && (task->on_cpu == 1 ||
@@ -825,7 +826,7 @@ bool vip_sched_replace_next_task_fair_618(struct rq *rq,
 	task = vip_to_task(vip);
 
 	if (task && (!is_fair_task(task) || task->se.sched_delayed ||
-		!task->se.cfs_rq))
+		!task->se.on_rq || !task->se.cfs_rq))
 		return false;
 
 	if (task && task != prev && (task->on_cpu == 1 ||
