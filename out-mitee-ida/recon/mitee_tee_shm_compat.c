@@ -22,11 +22,15 @@ static int mitee_shm_fop_mmap(struct file *filp, struct vm_area_struct *vma)
 	struct tee_shm *shm = filp->private_data;
 	size_t size = vma->vm_end - vma->vm_start;
 	unsigned long end_pgoff;
+	unsigned long shm_pages;
 
 	if (shm->flags & (TEE_SHM_USER_MAPPED | TEE_SHM_DMA_BUF))
 		return -EINVAL;
+	shm_pages = (shm->flags & TEE_SHM_POOL) ?
+		    (shm->size >> PAGE_SHIFT) :
+		    DIV_ROUND_UP(shm->size, PAGE_SIZE);
 	if (check_add_overflow(vma->vm_pgoff, vma_pages(vma), &end_pgoff) ||
-	    end_pgoff > (shm->size >> PAGE_SHIFT))
+	    end_pgoff > shm_pages)
 		return -EINVAL;
 	if (shm->flags & TEE_SHM_POOL)
 		return remap_pfn_range(vma, vma->vm_start,
