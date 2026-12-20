@@ -1567,17 +1567,27 @@ void dec_rq_walt_stats(struct rq *rq, struct task_struct *p)
 	struct walt_rq *wrq = &per_cpu(walt_rq, cpu_of(rq));
 	struct walt_task_struct *wts = (struct walt_task_struct *) p->android_vendor_data1;
 
-	if (wts->misfit)
+	if (wts->misfit) {
+		wts->misfit = false;
 		wrq->walt_stats.nr_big_tasks--;
+	}
 
-	if (wts->rtg_high_prio)
+	if (wts->rtg_high_prio) {
+		wts->rtg_high_prio = false;
 		wrq->walt_stats.nr_rtg_high_prio_tasks--;
+	}
 
 	if (walt_flag_test(p, WALT_TRAILBLAZER_BIT))
 		wrq->walt_stats.nr_trailblazer_tasks--;
 
-	BUG_ON(wrq->walt_stats.nr_big_tasks < 0);
-	BUG_ON(wrq->walt_stats.nr_trailblazer_tasks < 0);
+	if (unlikely(wrq->walt_stats.nr_big_tasks < 0)) {
+		WARN_ON_ONCE(1);
+		wrq->walt_stats.nr_big_tasks = 0;
+	}
+	if (unlikely(wrq->walt_stats.nr_trailblazer_tasks < 0)) {
+		WARN_ON_ONCE(1);
+		wrq->walt_stats.nr_trailblazer_tasks = 0;
+	}
 }
 
 void walt_cfs_init(void)

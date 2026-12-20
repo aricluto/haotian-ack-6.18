@@ -4889,14 +4889,13 @@ static void android_rvh_enqueue_task(void *unused, struct rq *rq,
 	wts->prev_on_rq_cpu = cpu_of(rq);
 
 	wts->last_enqueued_ts = wallclock;
-	sched_update_nr_prod(rq->cpu, 1);
+	if (!double_enqueue)
+		sched_update_nr_prod(rq->cpu, 1);
 
-	if (walt_fair_task(p)) {
+	if (walt_fair_task(p) && !double_enqueue) {
 		wts->misfit = !task_fits_max(p, rq->cpu);
-		if (!double_enqueue) {
-			inc_rq_walt_stats(rq, p);
-			walt_cfs_enqueue_task(rq, p);
-		}
+		inc_rq_walt_stats(rq, p);
+		walt_cfs_enqueue_task(rq, p);
 	}
 
 	if (!double_enqueue)
@@ -4977,11 +4976,11 @@ static void android_rvh_dequeue_task(void *unused, struct rq *rq,
 	if (p == wrq->ed_task)
 		is_ed_task_present(rq, walt_rq_clock(rq), p);
 
-	sched_update_nr_prod(rq->cpu, -1);
+	if (!double_dequeue)
+		sched_update_nr_prod(rq->cpu, -1);
 
-	if (walt_fair_task(p)) {
-		if (!double_dequeue)
-			dec_rq_walt_stats(rq, p);
+	if (walt_fair_task(p) && !double_dequeue) {
+		dec_rq_walt_stats(rq, p);
 		walt_cfs_dequeue_task(rq, p);
 	}
 
@@ -5029,6 +5028,9 @@ static void android_rvh_update_misfit_status(void *unused, struct task_struct *p
 	else
 		rq->misfit_task_load = task_util(p);
 
+	if (wts->prev_on_rq != 1)
+		return;
+
 	misfit = rq->misfit_task_load;
 
 	change = misfit - old_misfit;
@@ -5036,7 +5038,10 @@ static void android_rvh_update_misfit_status(void *unused, struct task_struct *p
 		sched_update_nr_prod(rq->cpu, 0);
 		wts->misfit = misfit;
 		wrq->walt_stats.nr_big_tasks += change;
-		BUG_ON(wrq->walt_stats.nr_big_tasks < 0);
+		if (unlikely(wrq->walt_stats.nr_big_tasks < 0)) {
+			WARN_ON_ONCE(1);
+			wrq->walt_stats.nr_big_tasks = 0;
+		}
 	}
 }
 
