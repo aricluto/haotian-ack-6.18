@@ -1,183 +1,44 @@
-# How do I submit patches to Android Common Kernels
+# haotian-ack-6.18 (WIP)
 
-1. BEST: Make all of your changes to upstream Linux. If appropriate, backport to the stable releases.
-   These patches will be merged automatically in the corresponding common kernels. If the patch is already
-   in upstream Linux, post a backport of the patch that conforms to the patch requirements below.
-   - Do not send patches upstream that contain only symbol exports. To be considered for upstream Linux,
-additions of `EXPORT_SYMBOL_GPL()` require an in-tree modular driver that uses the symbol -- so include
-the new driver or changes to an existing driver in the same patchset as the export.
-   - When sending patches upstream, the commit message must contain a clear case for why the patch
-is needed and beneficial to the community. Enabling out-of-tree drivers or functionality is not
-a persuasive case.
+Xiaomi 15 Pro (`haotian` / SM8750) — Android Common Kernel **6.18.39** bring-up.
 
-2. LESS GOOD: Develop your patches out-of-tree (from an upstream Linux point-of-view). Unless these are
-   fixing an Android-specific bug, these are very unlikely to be accepted unless they have been
-   coordinated with kernel-team@android.com. If you want to proceed, post a patch that conforms to the
-   patch requirements below.
+> **Status: WIP** — Bootable core with TEE/Weaver/lockscreen, audio/mic, vibration, Wi-Fi, and root working.
+> Latest tested build: `6.18.39-4k-gbc195e8869e5` (slot `_a`, Android 15 / OS4.0.4.0 vendor, KernelSU root).
 
-# Common Kernel patch requirements
+## Branches
 
-- All patches must conform to the Linux kernel coding standards and pass `scripts/checkpatch.pl`
-- Patches shall not break gki_defconfig or allmodconfig builds for arm, arm64, x86, x86_64 architectures
-(see  https://source.android.com/setup/build/building-kernels)
-- If the patch is not merged from an upstream branch, the subject must be tagged with the type of patch:
-`UPSTREAM:`, `BACKPORT:`, `FROMGIT:`, `FROMLIST:`, or `ANDROID:`.
-- All patches must have a `Change-Id:` tag (see https://gerrit-review.googlesource.com/Documentation/user-changeid.html)
-- If an Android bug has been assigned, there must be a `Bug:` tag.
-- All patches must have a `Signed-off-by:` tag by the author and the submitter
+| Branch | Purpose |
+| --- | --- |
+| `kernel-6.18` | GKI 6.18 core kernel (default branch) |
+| `sm8750-modules` | Out-of-tree Qualcomm / Xiaomi kernel modules |
+| `meta` | Build/pack scripts, configs, and authoritative `mitee_dlkm` (`out-mitee-ida/recon/`, synced at `3328ad5`) |
 
-Additional requirements are listed below based on patch type
+## Working / Fixed
 
-## Requirements for backports from mainline Linux: `UPSTREAM:`, `BACKPORT:`
+- **Boot & Stability**: Boots cleanly to Android (`sys.boot_completed=1`), stable past lockscreen; `of_iommu` NULL crash and MiTEE stack-protector panic fixed.
+- **Root**: KernelSU (`init_boot-ksu-auto.img`, `u:r:ksu:s0`).
+- **Wi-Fi**: `qca_cld3_peach_v2`, `wlan0` 5 GHz connected (`btpower` shared `sw_ctrl` pinctrl fix).
+- **TEE / Weaver / Lockscreen**: Reconstructed `mitee_dlkm` (`out-mitee-ida/recon/`), `/dev/tee0` & `/dev/teepriv0`, `tee-supplicant` alive, `vendor.mitee_vm.boot_completed=1`, `mitee-task/0` unblocked (`mitee_supp_send` short-buffer fix), `weaver read OK`, Gatekeeper synthetic password verification OK, PIN lockscreen unlock confirmed.
+- **Audio & Mic**: `sun-mtp-snd-card` registered (`card_state=1`), `cs35l43` DSP firmware loaded & calibrated, `cs40l26-codec.2.auto` bound; speaker, earpiece, and mic confirmed working.
+- **Vibration**: Fixed by sound card bring-up (`card_state=1`); `feedback 1` and `prebaked 0` complete with `upload_ret=0`, `TRIGGER_CP`, `COMPLETE_MBOX`, `erase_ret=0` (confirmed live).
+- **NFC (partial)**: `stm_nfc_i2c` & `stm_st54se_gpio` loaded, `/dev/st21nfc` & `/dev/st54spi_gpio` present, `nfc.initialized=true`, `Nfc is enabled` (see remaining bug below).
 
-- If the patch is a cherry-pick from Linux mainline with no changes at all
-    - tag the patch subject with `UPSTREAM:`.
-    - add upstream commit information with a `(cherry picked from commit ...)` line
-    - if applicable, prefer to cherry-pick the commit from the corresponding LTS branch.
-    - append new signature tags (e.g. `Bug:`, `Change-Id:`, etc.) at the end to keep the
-      chronological order.
-    - Example:
-        - if the upstream commit message is
-```
-        important patch from upstream
+## Remaining Bugs
 
-        This is the detailed description of the important patch
+| Priority | Area | Status / Notes |
+| --- | --- | --- |
+| High | **Bluetooth** | Missing `/dev/ttyHS*` (`qcom,msm-geni-serial-hs` at `898000`/`a98000`); `IBluetoothHci/default` unavailable. Needs stock `msm_geni_serial.c` port. |
+| High | **Mobile Data** | `SETUP_DATA_CALL` previously returned `OEM_DCFAILCAUSE_4` (`0x1004`); needs re-test with `mobile_data=1` enabled. |
+| Medium | **Camera Preview / Tele 5x** | Rear/front/ultra capture previously passed, preview & ultra-tele (`CIT 32`) failed (`CamX::Session::StreamOn` abort observed once). |
+| Medium | **GPS** | No fix (`sv is used in fix=0`) in same environment where stock 6.6 locks normally. |
+| Medium | **Face Unlock (`mifaced`)** | TA loads without blocking, but logs `can not allocate ion buffer, res: 0xFFFF000C` (likely `mitee_memory_alloc_owned()` 6.18 `tee_shm` `kaddr == NULL` / `id == -1`). |
+| Low | **NFC I2C** | `st21nfc_dev_read/write` logs `i2c_master_recv/send returned -107`. |
+| Low | **Light Sensor DAC** | `CIT 29` only updates BackDAC; `TCS3720ALSPRX Cct Sensor` stuck at `2500.00`. |
+| Low | **MiTEE hardening & `miteelog`** | `miteelog` exits 255 (`proc file not found!`); `recon/` still has deferred audit items (hand-written `extern`s, lock splitting, `mitee_rpc_i2c` bounce buffer, TUI endpoint isolation/poll). |
+| Low | **Unverified peripherals** | Headphone jack, OTG, wireless/reverse charging, DP output, magnetic hall sensor (awaiting hardware/accessories). |
 
-        Signed-off-by: Fred Jones <fred.jones@foo.org>
-```
->- then Joe Smith would upload the patch for the common kernel as
-```
-        UPSTREAM: important patch from upstream
+## Flashing Notes
 
-        This is the detailed description of the important patch
-
-        Signed-off-by: Fred Jones <fred.jones@foo.org>
-
-        Bug: 135791357
-        Change-Id: I4caaaa566ea080fa148c5e768bb1a0b6f7201c01
-        (cherry picked from commit c31e73121f4c1ec41143423ac6ce3ce6dafdcec1)
-        Signed-off-by: Joe Smith <joe.smith@foo.org>
-```
-
-- If the patch requires any changes from the upstream version, tag the patch with `BACKPORT:`
-instead of `UPSTREAM:`.
-    - use the same tags as `UPSTREAM:`
-    - add comments about the changes under the `(cherry picked from commit ...)` line
-    - Example:
-```
-        BACKPORT: important patch from upstream
-
-        This is the detailed description of the important patch
-
-        Signed-off-by: Fred Jones <fred.jones@foo.org>
-
-        Bug: 135791357
-        Change-Id: I4caaaa566ea080fa148c5e768bb1a0b6f7201c01
-        (cherry picked from commit c31e73121f4c1ec41143423ac6ce3ce6dafdcec1)
-        [joe: Resolved minor conflict in drivers/foo/bar.c ]
-        Signed-off-by: Joe Smith <joe.smith@foo.org>
-```
-
-## Requirements for other backports: `FROMGIT:`, `FROMLIST:`,
-
-- If the patch has been merged into an upstream maintainer tree, but has not yet
-been merged into Linux mainline
-    - tag the patch subject with `FROMGIT:`
-    - add info on where the patch came from as `(cherry picked from commit <sha1> <repo> <branch>)`.
-This must be a branch on a tree which is normally merged into Linus's tree and is not rebased. For
-example, don't use `linux-next` which is rebased and never directly merged into Linus's tree, but
-you *can* use SHAs from `net` *or* `net-next`, which are merged into Linus's tree at various points
-in the release.
-    - if changes were required, use `BACKPORT: FROMGIT:`
-    - Example:
-        - if the commit message in the maintainer tree is
-```
-        important patch from upstream
-
-        This is the detailed description of the important patch
-
-        Signed-off-by: Fred Jones <fred.jones@foo.org>
-```
->- then Joe Smith would upload the patch for the common kernel as
-```
-        FROMGIT: important patch from upstream
-
-        This is the detailed description of the important patch
-
-        Signed-off-by: Fred Jones <fred.jones@foo.org>
-
-        Bug: 135791357
-        (cherry picked from commit 878a2fd9de10b03d11d2f622250285c7e63deace
-         https://git.kernel.org/pub/scm/linux/kernel/git/foo/bar.git test-branch)
-        Change-Id: I4caaaa566ea080fa148c5e768bb1a0b6f7201c01
-        Signed-off-by: Joe Smith <joe.smith@foo.org>
-```
-
-
-- If the patch has been submitted to LKML, but not accepted into any maintainer tree
-    - tag the patch subject with `FROMLIST:`
-    - add a `Link:` tag with a link to the submittal on lore.kernel.org
-    - add a `Bug:` tag with the Android bug (required for patches not accepted into
-a maintainer tree)
-    - if changes were required, use `BACKPORT: FROMLIST:`
-    - Example:
-```
-        FROMLIST: important patch from upstream
-
-        This is the detailed description of the important patch
-
-        Signed-off-by: Fred Jones <fred.jones@foo.org>
-
-        Bug: 135791357
-        Link: https://lore.kernel.org/lkml/20190619171517.GA17557@someone.com/
-        Change-Id: I4caaaa566ea080fa148c5e768bb1a0b6f7201c01
-        Signed-off-by: Joe Smith <joe.smith@foo.org>
-```
-
-- If a patch has been submitted to the community, but rejected, do NOT use the
-  `FROMLIST:` tag to try to hide this fact.  Use the `ANDROID:` tag as
-  described below as this must be considered as an Android-specific submission,
-  not an upstream submission as the community will not accept these changes
-  as-is.
-
-## Requirements for Android-specific patches: `ANDROID:`
-
-- If the patch is fixing a bug to Android-specific code
-    - tag the patch subject with `ANDROID:`
-    - add a `Fixes:` tag that cites the patch with the bug
-    - Example:
-```
-        ANDROID: fix android-specific bug in foobar.c
-
-        This is the detailed description of the important fix
-
-        Fixes: 1234abcd2468 ("foobar: add cool feature")
-        Change-Id: I4caaaa566ea080fa148c5e768bb1a0b6f7201c01
-        Signed-off-by: Joe Smith <joe.smith@foo.org>
-```
-
-- If the patch is a new feature
-    - tag the patch subject with `ANDROID:`
-    - add a `Bug:` tag with the Android bug (required for android-specific features)
-
-## Requirements for revert patches:
-
-- Add a reason for the revert
-- Do not delete or modify the revert information that is generated when using
-`git revert`
-- If modifications have been made after creating the revert, include a list of
-these in the commit message
-- Example:
-```
-        Revert "ANDROID: fix android-specific bug in foobar.c"
-
-        This reverts commit a57a7913f53e34c8a8d905444b126b3316146e69.
-
-        Reason for revert: Breaks a lot of internal tests
-
-        Additional modifications: Resolved merge conflicts
-
-        Bug: 135791357
-        Change-Id: I4caaaa566ea080fa148c5e768bb1a0b6f7201c01
-        Signed-off-by: Joe Smith <joe.smith@foo.org>
-```
+- Always flash the full 5 `_a` partitions together (`boot_a`, `vendor_boot_a`, `init_boot_a`, `system_dlkm_a`, `vendor_dlkm_a`).
+- **Do not** reboot into `fastbootd` from 6.18 physical partitions — flash stock `boot_a`/`vendor_boot_a` in bootloader first to enter stock `fastbootd` for logical partitions.
+- Note: local `kernel-6.18` (`bc195e886`) and `sm8750-modules` (`6ddbc1e`) are ahead of the GitHub branches; `meta` is synced at `3328ad5`.
