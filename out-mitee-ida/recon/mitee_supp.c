@@ -119,7 +119,7 @@ u32 mitee_supp_request_inner(struct mitee_supp *supp, u32 func, u32 count,
 	wake_up(&supp->wait);
 	mutex_unlock(&supp->lock);
 
-	wait_for_completion_timeout(&req->done, 2500);
+	wait_for_completion_timeout(&req->done, msecs_to_jiffies(10000));
 
 	mutex_lock(&supp->lock);
 	if (req->queued) {

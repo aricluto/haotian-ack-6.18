@@ -155,7 +155,8 @@ u32 mitee_tui_request(struct mitee_tui *tui, u32 id,
 	tui->event_active = true;
 	wake_up_all(&tui->event);
 	mutex_unlock(&tui->lock);
-	done = wait_for_completion_timeout(&tui->response_ready, 1250);
+	done = wait_for_completion_timeout(&tui->response_ready,
+					   msecs_to_jiffies(5000));
 	mutex_lock(&tui->lock);
 	if (!tui->closed && tui->clients != 0) {
 		if (done) {
@@ -681,19 +682,25 @@ void mitee_tui_device_unregister(struct mitee_tui_device *device)
 	mitee_tui_cancel(&device->tui);
 	ep = device->endpoints[1];
 	if (ep) {
-		cdev_device_del(&ep->cdev, &ep->dev);
-		unregister_chrdev_region(ep->dev.devt, 1);
-		class_destroy(ep->class);
+		struct class *cls = ep->class;
+		dev_t devt = ep->dev.devt;
+
 		device->endpoints[1] = NULL;
+		cdev_device_del(&ep->cdev, &ep->dev);
 		put_device(&ep->dev);
+		class_destroy(cls);
+		unregister_chrdev_region(devt, 1);
 	}
 	ep = device->endpoints[0];
 	if (ep) {
-		cdev_device_del(&ep->cdev, &ep->dev);
-		unregister_chrdev_region(ep->dev.devt, 1);
-		class_destroy(ep->class);
+		struct class *cls = ep->class;
+		dev_t devt = ep->dev.devt;
+
 		device->endpoints[0] = NULL;
+		cdev_device_del(&ep->cdev, &ep->dev);
 		put_device(&ep->dev);
+		class_destroy(cls);
+		unregister_chrdev_region(devt, 1);
 	}
 	mutex_lock(&device->register_lock);
 	if (device->ie_t)

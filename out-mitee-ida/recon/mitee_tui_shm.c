@@ -126,6 +126,8 @@ void mitee_tui_shm_close(struct mitee_tui_shm_pool *pool)
 		while (shm) {
 			idr_remove(&pool->ids, id);
 			mitee_tui_shm_put(shm);
+			if (id == INT_MAX)
+				break;
 			id++;
 			shm = idr_get_next(&pool->ids, &id);
 		}

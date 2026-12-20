@@ -4,6 +4,8 @@
 #include <linux/i2c.h>
 #include <linux/mm.h>
 #include <linux/module.h>
+#include <linux/slab.h>
+#include <linux/string.h>
 #include <linux/tee_core.h>
 #include <linux/types.h>
 #include <linux/vmalloc.h>
@@ -27,6 +29,7 @@ u32 mitee_rpc_i2c(struct mitee_tee *tee, struct optee_msg_arg *arg)
 	struct tee_shm *shm;
 	void *vmap_base = NULL;
 	void *va;
+	u8 *bounce = NULL;
 	u64 max_addr;
 	u16 flags;
 	u32 ret;
@@ -82,6 +85,21 @@ u32 mitee_rpc_i2c(struct mitee_tee *tee, struct optee_msg_arg *arg)
 	msg.len = (u16)params[2].u.memref.size;
 
 	if (shm->flags & TEE_SHM_DYNAMIC) {
+		u64 total_size, rel_off;
+
+		if (!shm->pages || !shm->num_pages ||
+		    shm->num_pages > (SIZE_MAX >> PAGE_SHIFT)) {
+			ret = MITEE_TEE_ERR_BAD_PARAMETERS;
+			goto put_adapter;
+		}
+		total_size = (u64)shm->num_pages << PAGE_SHIFT;
+		rel_off = (u64)shm->offset + params[2].u.memref.shm_offs;
+		if (rel_off < (u64)shm->offset ||
+		    rel_off > total_size ||
+		    msg.len > total_size - rel_off) {
+			ret = MITEE_TEE_ERR_BAD_PARAMETERS;
+			goto put_adapter;
+		}
 		vmap_base = vmap(shm->pages,
 				 (unsigned int)shm->num_pages,
 				 VM_MAP, PAGE_KERNEL);
@@ -89,8 +107,7 @@ u32 mitee_rpc_i2c(struct mitee_tee *tee, struct optee_msg_arg *arg)
 			ret = MITEE_TEE_ERR_OUT_OF_MEMORY;
 			goto put_adapter;
 		}
-		va = (void *)((u8 *)vmap_base + shm->offset +
-			      params[2].u.memref.shm_offs);
+		va = (void *)((u8 *)vmap_base + rel_off);
 	} else {
 		va = tee_shm_get_va(shm, params[2].u.memref.shm_offs);
 		if (IS_ERR(va)) {
@@ -99,9 +116,18 @@ u32 mitee_rpc_i2c(struct mitee_tee *tee, struct optee_msg_arg *arg)
 		}
 	}
 
-	msg.buf = va;
+	bounce = kmalloc(msg.len, GFP_KERNEL);
+	if (!bounce) {
+		ret = MITEE_TEE_ERR_OUT_OF_MEMORY;
+		goto unmap;
+	}
+	if (!(flags & I2C_M_RD))
+		memcpy(bounce, va, msg.len);
+	msg.buf = bounce;
 	transferred = i2c_transfer(adap, &msg, 1);
 	if (transferred == 1) {
+		if (flags & I2C_M_RD)
+			memcpy(va, bounce, msg.len);
 		in[3].u.value.a = msg.len;
 		in[3].u.value.b = 0;
 		in[3].u.value.c = 0;
@@ -109,7 +135,9 @@ u32 mitee_rpc_i2c(struct mitee_tee *tee, struct optee_msg_arg *arg)
 	} else {
 		ret = MITEE_TEE_ERR_COMMUNICATION;
 	}
+	kfree(bounce);
 
+unmap:
 	if (vmap_base)
 		vunmap(vmap_base);
 put_adapter:
