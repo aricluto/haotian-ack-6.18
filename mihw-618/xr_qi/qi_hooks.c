@@ -204,10 +204,12 @@ static void android_vh_binder_set_priority(void *unused, struct binder_transacti
 	buffer = *(u8 **)((u8 *)t + 0x60);
 	if (!buffer)
 		return;
-	if (!(buffer[0x28] & BIT(3)) && !(*((u8 *)t + 0x58) & BIT(0)))
+	if (!(buffer[0x28] & BIT(3)) && (*((u8 *)t + 0x58) & (BIT(0) | BIT(1))))
 		return;
 	from = *(void **)((u8 *)t + 0x28);
-	caller = from ? *(struct task_struct **)((u8 *)from + 0x1b8) : current;
+	caller = from ? *(struct task_struct **)((u8 *)from + 0x1d8) : current;
+	if (unlikely(!caller))
+		return;
 	tflags = *(u32 *)((u8 *)t + 0x6c);
 	get_task_struct(caller);
 	qi = get_task_qi(caller);
@@ -329,7 +331,7 @@ static void android_vh_binder_proc_transaction(void *unused, struct task_struct 
 		return;
 	if (strcmp(binder_proc_task->comm, "servicemanager"))
 		return;
-	if (!(*((u8 *)t + 0x58) & BIT(0)))
+	if (*((u8 *)t + 0x58) & (BIT(0) | BIT(1)))
 		return;
 	get_task_struct(caller_task);
 	get_task_struct(binder_proc_task);
@@ -375,12 +377,12 @@ static void android_vh_free_binder_transaction(void *unused, struct binder_trans
 	bool ref = false;
 	void *from;
 
-	/* binder_transaction bitfield byte at +0x58, bit 0 = need_reply; +0x28 from; +0x34 from_pid */
-	if (!(*((u8 *)t + 0x58) & BIT(0)))
+	/* ACK 6.18 binder_transaction: +0x58 bits 0/1 = is_async/is_reply; +0x28 from; +0x34 from_tid */
+	if (*((u8 *)t + 0x58) & (BIT(0) | BIT(1)))
 		return;
 	from = *(void **)((u8 *)t + 0x28);
 	if (from) {
-		task = *(struct task_struct **)((u8 *)from + 0x1b8);
+		task = *(struct task_struct **)((u8 *)from + 0x1d8);
 	} else {
 		if (*(int *)((u8 *)t + 0x34) >= 1) {
 			rcu_read_lock();
