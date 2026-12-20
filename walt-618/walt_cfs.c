@@ -595,7 +595,7 @@ cpu_util_next_walt(int cpu, struct task_struct *p, int dst_cpu)
 {
 	struct walt_rq *wrq = &per_cpu(walt_rq, cpu);
 	unsigned long util = wrq->walt_stats.cumulative_runnable_avg_scaled;
-	bool queued = task_on_rq_queued(p);
+	bool queued = task_on_rq_queued(p) && !p->se.sched_delayed;
 
 	/*
 	 * When task is queued,

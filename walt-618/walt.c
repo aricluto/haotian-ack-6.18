@@ -1549,7 +1549,7 @@ static void update_task_pred_demand(struct rq *rq, struct task_struct *p, int ev
 	new_pred_demand_scaled = get_pred_busy(p, busy_to_bucket(curr_window_scaled),
 			     curr_window_scaled, wts->bucket_bitmask);
 
-	if (task_on_rq_queued(p))
+	if (task_on_rq_queued(p) && !p->se.sched_delayed && wts->prev_on_rq == 1)
 		fixup_walt_sched_stats_common(rq, p,
 				wts->demand_scaled,
 				new_pred_demand_scaled);
@@ -2207,7 +2207,7 @@ static void update_trailblazer_accounting(struct task_struct *p, struct rq *rq,
 	 * no longer matches the criteria) and is already enqueued on the cpu, ensure to
 	 * close the prod-sum accounts for this task before the next update takes place.
 	 */
-	if (task_on_rq_queued(p)) {
+	if (task_on_rq_queued(p) && !p->se.sched_delayed && wts->prev_on_rq == 1) {
 		if (is_prev_trailblazer != walt_flag_test(p, WALT_TRAILBLAZER_BIT))
 			sched_update_nr_prod(rq->cpu, 0);
 		if (is_prev_trailblazer && !walt_flag_test(p, WALT_TRAILBLAZER_BIT))
@@ -2360,7 +2360,7 @@ static void update_history(struct rq *rq, struct task_struct *p,
 	 * average. So add the task demand separately to cumulative window
 	 * demand.
 	 */
-	if (task_on_rq_queued(p))
+	if (task_on_rq_queued(p) && !p->se.sched_delayed && wts->prev_on_rq == 1)
 		fixup_walt_sched_stats_common(rq, p,
 					      demand_scaled, pred_demand_scaled);
 
