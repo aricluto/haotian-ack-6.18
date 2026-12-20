@@ -1,0 +1,15 @@
+# SPDX-License-Identifier: GPL-2.0-only
+config XIAOMI_MITEE
+	tristate "Xiaomi Gunyah MiTEE (experimental haotian reconstruction)"
+	depends on ARM64 && ARM64_4K_PAGES && TEE
+	depends on GH_MSGQ && GH_RM_DRV && QCOM_SECURE_BUFFER
+	depends on I2C
+	help
+	  Recovered haotian Gunyah message-queue backend for the generic TEE
+	  framework, tee-supplicant and Xiaomi TUI userspace devices. Uses the
+	  xiaomi,mitee-hlos-ipc and sibling xiaomi,mitee device-tree nodes.
+
+	  Experimental: stock firmware interoperability has not been verified.
+	  This module cannot be unloaded and does not expose bind/unbind sysfs.
+	  Failed memory reclaims retain independent page references until reboot.
+	  Enable only for controlled development with matching OEM VM firmware.
