@@ -545,7 +545,11 @@ static void gsi_handle_glob_err(uint32_t err)
 			GSIERR("unexpected event log code %d\n", log->code);
 			GSI_ASSERT();
 		}
-		ch->props.err_cb(&chan_notify);
+		if (ch->props.err_cb)
+			ch->props.err_cb(&chan_notify);
+		else
+			GSIERR("ch %u not allocated: error 0x%x ignored\n",
+			       log->virt_idx, err);
 		break;
 	case GSI_ERR_TYPE_EVT:
 		if (WARN_ON(log->virt_idx >= gsi_ctx->max_ev)) {
@@ -581,7 +585,11 @@ static void gsi_handle_glob_err(uint32_t err)
 			GSIERR("unexpected event log code %d\n", log->code);
 			GSI_ASSERT();
 		}
-		ev->props.err_cb(&evt_notify);
+		if (ev->props.err_cb)
+			ev->props.err_cb(&evt_notify);
+		else
+			GSIERR("ev %u not allocated: error 0x%x ignored\n",
+			       log->virt_idx, err);
 		break;
 	}
 }

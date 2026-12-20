@@ -3129,6 +3129,8 @@ static int vb2q_init(struct msm_vidc_inst *inst,
 
 	core = inst->core;
 
+	if (!q->lock)
+		q->lock = &inst->ctx_q_lock;
 	q->type = type;
 	q->io_modes = VB2_MMAP | VB2_DMABUF;
 	q->timestamp_flags = V4L2_BUF_FLAG_TIMESTAMP_COPY;
