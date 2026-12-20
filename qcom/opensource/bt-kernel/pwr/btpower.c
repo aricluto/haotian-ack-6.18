@@ -1524,14 +1524,8 @@ static int get_gpio_dt_pinfo(struct platform_device *pdev)
 {
 	int ret;
 	struct device_node *child;
-	struct pinctrl *pinctrl1;
-#ifdef CONFIG_FMD_ENABLE
-	struct pinctrl_state *sw_ctrl;
-	struct pinctrl_state *bt_en;
-#endif
-	child = pdev->dev.of_node;
 
-	pinctrl1 =  devm_pinctrl_get(&pdev->dev);
+	child = pdev->dev.of_node;
 	pwr_data->bt_gpio_sys_rst =
 		of_get_named_gpio(child,
 					"qcom,bt-reset-gpio", 0);
@@ -1569,30 +1563,6 @@ static int get_gpio_dt_pinfo(struct platform_device *pdev)
 	if (ret) {
 		pr_warn("sw_cntrl-gpio not provided in devicetree\n");
 	}
-#ifdef CONFIG_FMD_ENABLE
-	if (!IS_ERR(pinctrl1)) {
-		sw_ctrl = pinctrl_lookup_state(pinctrl1, "sw_ctrl");
-		if (IS_ERR_OR_NULL(sw_ctrl)) {
-			ret = PTR_ERR(sw_ctrl);
-			pr_err("Failed to get sw_ctrl state, err = %d\n", ret);
-		} else {
-			ret = pinctrl_select_state(pinctrl1, sw_ctrl);
-			if (ret)
-				pr_err("Failed to select sw_ctrl state, err = %d\n", ret);
-		}
-		bt_en = pinctrl_lookup_state(pinctrl1, "bt_en");
-		if (IS_ERR_OR_NULL(bt_en)) {
-			ret = PTR_ERR(bt_en);
-			pr_err("Failed to get bt_en state, err = %d\n", ret);
-		} else {
-			ret = pinctrl_select_state(pinctrl1, bt_en);
-			if (ret)
-				pr_err("Failed to select bt_en state, err = %d\n", ret);
-		}
-	} else {
-		pr_err("%s: pinctrl is null\n", __func__);
-	}
-#endif
 	pwr_data->bt_gpio_debug  = of_get_named_gpio(child,
 							"qcom,bt-debug-gpio", 0);
 	if (pwr_data->bt_gpio_debug < 0)
