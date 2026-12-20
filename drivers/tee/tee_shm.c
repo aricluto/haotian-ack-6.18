@@ -15,7 +15,6 @@
 #include <linux/tee_core.h>
 #include <linux/uaccess.h>
 #include <linux/uio.h>
-#include <linux/vmalloc.h>
 #include "tee_private.h"
 
 struct tee_shm_dma_mem {
@@ -400,7 +399,7 @@ EXPORT_SYMBOL_GPL(tee_dyn_shm_free_helper);
 
 static struct tee_shm *
 register_shm_helper(struct tee_context *ctx, struct iov_iter *iter, u32 flags,
-		    int id, void *kaddr)
+		    int id)
 {
 	struct tee_device *teedev = ctx->teedev;
 	struct tee_shm *shm;
@@ -431,7 +430,6 @@ register_shm_helper(struct tee_context *ctx, struct iov_iter *iter, u32 flags,
 	shm->flags = flags;
 	shm->ctx = ctx;
 	shm->id = id;
-	shm->kaddr = kaddr;
 	addr = untagged_addr((unsigned long)iter_iov_addr(iter));
 	start = rounddown(addr, PAGE_SIZE);
 	num_pages = iov_iter_npages(iter, INT_MAX);
@@ -515,7 +513,7 @@ struct tee_shm *tee_shm_register_user_buf(struct tee_context *ctx,
 		return ERR_PTR(id);
 
 	iov_iter_ubuf(&iter, ITER_DEST,  (void __user *)addr, length);
-	shm = register_shm_helper(ctx, &iter, flags, id, NULL);
+	shm = register_shm_helper(ctx, &iter, flags, id);
 	if (IS_ERR(shm)) {
 		mutex_lock(&teedev->mutex);
 		idr_remove(&teedev->idr, id);
@@ -555,53 +553,9 @@ struct tee_shm *tee_shm_register_kernel_buf(struct tee_context *ctx,
 	kvec.iov_len = length;
 	iov_iter_kvec(&iter, ITER_DEST, &kvec, 1, length);
 
-	return register_shm_helper(ctx, &iter, flags, -1, NULL);
+	return register_shm_helper(ctx, &iter, flags, -1);
 }
 EXPORT_SYMBOL_GPL(tee_shm_register_kernel_buf);
-
-/* Unlike registered userspace memory, this kernel-owned backing can be mapped
- * through the returned SHM fd. The driver must release it after unregistering,
- * including retaining it when its peer has not relinquished ownership.
- */
-struct tee_shm *tee_shm_register_kernel_buf_with_id(struct tee_context *ctx,
-						    void *addr, size_t length)
-{
-	struct tee_device *teedev = ctx->teedev;
-	struct tee_shm *shm;
-	struct kvec kvec;
-	struct iov_iter iter;
-	void *ret;
-	int id;
-
-	if (!addr || !length || length > SIZE_MAX - (PAGE_SIZE - 1) ||
-	    !IS_ALIGNED((unsigned long)addr, PAGE_SIZE) || !is_vmalloc_addr(addr))
-		return ERR_PTR(-EINVAL);
-	mutex_lock(&teedev->mutex);
-	id = idr_alloc(&teedev->idr, NULL, 1, 0, GFP_KERNEL);
-	mutex_unlock(&teedev->mutex);
-	if (id < 0)
-		return ERR_PTR(id);
-
-	kvec.iov_base = addr;
-	kvec.iov_len = length;
-	iov_iter_kvec(&iter, ITER_DEST, &kvec, 1, length);
-	shm = register_shm_helper(ctx, &iter, TEE_SHM_DYNAMIC, id, addr);
-	if (IS_ERR(shm)) {
-		mutex_lock(&teedev->mutex);
-		idr_remove(&teedev->idr, id);
-		mutex_unlock(&teedev->mutex);
-		return shm;
-	}
-	mutex_lock(&teedev->mutex);
-	ret = idr_replace(&teedev->idr, shm, id);
-	mutex_unlock(&teedev->mutex);
-	if (IS_ERR(ret)) {
-		tee_shm_put(shm);
-		return ret;
-	}
-	return shm;
-}
-EXPORT_SYMBOL_GPL(tee_shm_register_kernel_buf_with_id);
 
 static int tee_shm_fop_release(struct inode *inode, struct file *filp)
 {
@@ -620,18 +574,6 @@ static int tee_shm_fop_mmap(struct file *filp, struct vm_area_struct *vma)
 	/* Refuse sharing registered DMA_bufs with the application */
 	if (shm->flags & TEE_SHM_DMA_BUF)
 		return -EINVAL;
-
-	if ((shm->flags & TEE_SHM_DYNAMIC) && !(shm->flags & TEE_SHM_POOL) &&
-	    shm->kaddr && is_vmalloc_addr(shm->kaddr)) {
-		if (vma->vm_flags & VM_EXEC)
-			return -EPERM;
-		if (vma->vm_pgoff > shm->num_pages ||
-		    vma_pages(vma) > shm->num_pages - vma->vm_pgoff)
-			return -EINVAL;
-		vm_flags_clear(vma, VM_MAYEXEC);
-		vm_flags_set(vma, VM_DONTEXPAND | VM_DONTDUMP);
-		return remap_vmalloc_range(vma, shm->kaddr, vma->vm_pgoff);
-	}
 
 	/* check for overflowing the buffer's size */
 	if (vma->vm_pgoff + vma_pages(vma) > shm->size >> PAGE_SHIFT)
