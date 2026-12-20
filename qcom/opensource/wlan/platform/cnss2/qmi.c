@@ -4,6 +4,7 @@
  * Copyright (c) Qualcomm Technologies, Inc. and/or its subsidiaries.
  */
 
+#include <linux/delay.h>
 #include <linux/module.h>
 #include <linux/soc/qcom/qmi.h>
 #include <linux/vmalloc.h>
@@ -106,6 +107,47 @@ static char *cnss_qmi_mode_to_str(enum cnss_driver_mode mode)
 	}
 }
 
+#define QMI_WLFW_SEND_RETRY_MAX		10
+#define QMI_WLFW_SEND_RETRY_DELAY_MS	50
+
+static int cnss_qmi_send_req_retry(struct cnss_plat_data *plat_priv,
+				   struct qmi_handle *qmi,
+				   struct qmi_txn *txn,
+				   const struct qmi_elem_info *rsp_ei,
+				   void *rsp,
+				   int msg_id, size_t req_len,
+				   const struct qmi_elem_info *req_ei,
+				   const void *req)
+{
+	int retry, ret;
+
+	for (retry = 0; retry < QMI_WLFW_SEND_RETRY_MAX; retry++) {
+		if (plat_priv &&
+		    (!test_bit(CNSS_QMI_WLFW_CONNECTED, &plat_priv->driver_state) ||
+		     test_bit(CNSS_QMI_DEL_SERVER, &plat_priv->driver_state)))
+			return -ENOTCONN;
+
+		ret = qmi_txn_init(qmi, txn, rsp_ei, rsp);
+		if (ret < 0)
+			return ret;
+
+		ret = qmi_send_request(qmi, NULL, txn, msg_id,
+				       req_len, req_ei, req);
+		if (ret != -EAGAIN) {
+			if (ret < 0)
+				qmi_txn_cancel(txn);
+			return ret;
+		}
+
+		qmi_txn_cancel(txn);
+		cnss_pr_warn("QMI send req 0x%x hit -EAGAIN, retry %d/%d\n",
+			     msg_id, retry + 1, QMI_WLFW_SEND_RETRY_MAX);
+		msleep(QMI_WLFW_SEND_RETRY_DELAY_MS);
+	}
+
+	return -EAGAIN;
+}
+
 static int qmi_send_wait(struct qmi_handle *qmi, void *req, void *rsp,
 			 struct qmi_elem_info *req_ei,
 			 struct qmi_elem_info *rsp_ei,
@@ -117,16 +159,9 @@ static int qmi_send_wait(struct qmi_handle *qmi, void *req, void *rsp,
 	char *err_msg;
 	struct qmi_response_type_v01 *resp = rsp;
 
-	ret = qmi_txn_init(qmi, &txn, rsp_ei, rsp);
+	ret = cnss_qmi_send_req_retry(NULL, qmi, &txn, rsp_ei, rsp,
+				      req_id, req_len, req_ei, req);
 	if (ret < 0) {
-		err_msg = "Qmi fail: fail to init txn,";
-		goto out;
-	}
-
-	ret = qmi_send_request(qmi, NULL, &txn, req_id,
-			       req_len, req_ei, req);
-	if (ret < 0) {
-		qmi_txn_cancel(&txn);
 		err_msg = "Qmi fail: fail to send req,";
 		goto out;
 	}
@@ -203,20 +238,12 @@ static int cnss_wlfw_ind_register_send_sync(struct cnss_plat_data *plat_priv)
 		req->xo_trim_enable = 1;
 	}
 
-	ret = qmi_txn_init(&plat_priv->qmi_wlfw, &txn,
-			   wlfw_ind_register_resp_msg_v01_ei, resp);
+	ret = cnss_qmi_send_req_retry(plat_priv, &plat_priv->qmi_wlfw, &txn,
+				      wlfw_ind_register_resp_msg_v01_ei, resp,
+				      QMI_WLFW_IND_REGISTER_REQ_V01,
+				      WLFW_IND_REGISTER_REQ_MSG_V01_MAX_MSG_LEN,
+				      wlfw_ind_register_req_msg_v01_ei, req);
 	if (ret < 0) {
-		cnss_pr_err("Failed to initialize txn for indication register request, err: %d\n",
-			    ret);
-		goto out;
-	}
-
-	ret = qmi_send_request(&plat_priv->qmi_wlfw, NULL, &txn,
-			       QMI_WLFW_IND_REGISTER_REQ_V01,
-			       WLFW_IND_REGISTER_REQ_MSG_V01_MAX_MSG_LEN,
-			       wlfw_ind_register_req_msg_v01_ei, req);
-	if (ret < 0) {
-		qmi_txn_cancel(&txn);
 		cnss_pr_err("Failed to send indication register request, err: %d\n",
 			    ret);
 		goto out;
@@ -510,20 +537,12 @@ static int cnss_wlfw_host_cap_send_sync(struct cnss_plat_data *plat_priv)
 		}
 	}
 
-	ret = qmi_txn_init(&plat_priv->qmi_wlfw, &txn,
-			   wlfw_host_cap_resp_msg_v01_ei, resp);
+	ret = cnss_qmi_send_req_retry(plat_priv, &plat_priv->qmi_wlfw, &txn,
+				      wlfw_host_cap_resp_msg_v01_ei, resp,
+				      QMI_WLFW_HOST_CAP_REQ_V01,
+				      WLFW_HOST_CAP_REQ_MSG_V01_MAX_MSG_LEN,
+				      wlfw_host_cap_req_msg_v01_ei, req);
 	if (ret < 0) {
-		cnss_pr_err("Failed to initialize txn for host capability request, err: %d\n",
-			    ret);
-		goto out;
-	}
-
-	ret = qmi_send_request(&plat_priv->qmi_wlfw, NULL, &txn,
-			       QMI_WLFW_HOST_CAP_REQ_V01,
-			       WLFW_HOST_CAP_REQ_MSG_V01_MAX_MSG_LEN,
-			       wlfw_host_cap_req_msg_v01_ei, req);
-	if (ret < 0) {
-		qmi_txn_cancel(&txn);
 		cnss_pr_err("Failed to send host capability request, err: %d\n",
 			    ret);
 		goto out;
