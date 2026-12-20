@@ -4778,6 +4778,16 @@ static void android_rvh_set_task_cpu(void *unused, struct task_struct *p, unsign
 
 	migrate_busy_time_subtraction(p, (int) new_cpu);
 
+#ifdef CONFIG_SCHED_PROXY_EXEC
+	/*
+	 * With proxy execution enabled, proxy_set_task_cpu() legally migrates
+	 * a blocked donor onto its lock owner's CPU even when that CPU is not
+	 * in p->cpus_ptr or system_32bit_el0_cpumask().
+	 */
+	if (sched_proxy_exec() && READ_ONCE(p->blocked_on.lock))
+		return;
+#endif
+
 	if (!cpumask_test_cpu(new_cpu, p->cpus_ptr))
 		WALT_BUG(WALT_BUG_WALT, p, "selecting unaffined cpu=%d comm=%s(%d) affinity=0x%lx",
 			 new_cpu, p->comm, p->pid, (*(cpumask_bits(p->cpus_ptr))));
