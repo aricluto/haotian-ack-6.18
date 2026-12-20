@@ -4881,6 +4881,9 @@ static void android_rvh_enqueue_task(void *unused, struct rq *rq,
 	if (unlikely(walt_disabled))
 		return;
 
+	if (walt_fair_task(p))
+		vip_sched_enqueue_task_fair(rq, p, flags);
+
 	if (p->se.sched_delayed && !(flags & ENQUEUE_DELAYED))
 		return;
 
@@ -4902,9 +4905,6 @@ static void android_rvh_enqueue_task(void *unused, struct rq *rq,
 			 task_cpu(p), cpu_of(rq));
 		double_enqueue = true;
 	}
-
-	if (walt_fair_task(p) && !double_enqueue)
-		vip_sched_enqueue_task_fair(rq, p, flags);
 
 	wallclock = walt_rq_clock(rq);
 	if (wts->enqueue_after_migration != 0) {
@@ -4975,6 +4975,9 @@ static void android_rvh_dequeue_task(void *unused, struct rq *rq,
 	if (unlikely(walt_disabled))
 		return;
 
+	if (walt_fair_task(p))
+		vip_sched_dequeue_task_fair(rq, p, flags);
+
 	walt_lockdep_assert_rq(rq, p);
 
 	if (p->se.sched_delayed)
@@ -4999,9 +5002,6 @@ static void android_rvh_dequeue_task(void *unused, struct rq *rq,
 			 task_cpu(p), cpu_of(rq));
 		double_dequeue = true;
 	}
-
-	if (walt_fair_task(p))
-		vip_sched_dequeue_task_fair(rq, p, flags);
 
 	wts->prev_on_rq = 2;
 	if (p == wrq->ed_task)

@@ -418,6 +418,8 @@ static int vip_balance(int this_cpu, struct rq *this_rq)
 	list_for_each_entry_reverse(tmp, &env.src_vrq->vip_list,
 						entry) {
 		p = vip_to_task(tmp);
+		if (unlikely(task_cpu(p) != env.src_cpu))
+			continue;
 		if (can_migrate_vip(p, tmp, &env)) {
 			env.task = p;
 			break;
