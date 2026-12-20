@@ -29,7 +29,7 @@ Xiaomi 15 Pro (`haotian` / SM8750) — Android Common Kernel **6.18.39** bring-u
 - **Audio & Mic**: `sun-mtp-snd-card` registered (`card_state=1`), `cs35l43` DSP firmware loaded & calibrated, `cs40l26-codec.2.auto` bound; speaker, earpiece, and mic confirmed working.
 - **Vibration**: Fixed by sound card bring-up (`card_state=1`); `feedback 1` and `prebaked 0` complete with `upload_ret=0`, `TRIGGER_CP`, `COMPLETE_MBOX`, `erase_ret=0`.
 - **Light Sensor (`TCS3720`)**: ALS (`190` events) and Raw Data live in `sensorservice`, `adsp` stable with 0 crashes in latest boot (see watch items below for `Cct Sensor`).
-- **NFC (partial)**: `stm_nfc_i2c` & `stm_st54se_gpio` loaded, `/dev/st21nfc` & `st54spi_gpio` present, `nfc.initialized=true`, `Nfc is enabled` (`bad ioctl 59914` confirmed present on stock `stm_nfc_i2c.ko`, not a 6.18 regression).
+- **NFC**: `stm_nfc_i2c` & `stm_st54se_gpio` loaded, `/dev/st21nfc` & `st54spi_gpio` present, `nfc.initialized=true`, `Nfc is enabled`; live card tap verified (`tag_dispatch` notification posted, IRQ 319 fired `1217` times, zero `-107` errors during/after tap; `bad ioctl 59914` confirmed present on stock `stm_nfc_i2c.ko`, not a 6.18 regression).
 - **Satellite Modem (`soc:tiantong_mdm`)**: Closed as non-bug — `2410DPN6CC` (non-satellite SKU) has no WL2868C PMIC on `1-002f`; `wl2868c_regulator_probe()` NACKs 3x and intentionally returns `0`.
 - **Log & PM Noise Cleanup**: `qrtr/ns.c` continues `DEL_CLIENT` broadcast past `-ENOSPC` and ratelimits/details failing `node:port` (identified `1:16487` svc 60); `mi_disp` backlight updates moved to `DEBUG`; `cnss2` skips DRV fast-suspend when `CONFIG_MHI_BUS_MISC` is absent (stops 1 Hz `-95` thrash); `gsi` stop-retry downgraded to `GSIDBG`.
 
@@ -37,10 +37,7 @@ Xiaomi 15 Pro (`haotian` / SM8750) — Android Common Kernel **6.18.39** bring-u
 
 | Priority | Area | Status / Notes |
 | --- | --- | --- |
-| Low / Deferred | **GPS** | No fix (`sv is used in fix=0`); deferred as user observes issues on stock 6.6 as well. |
 | Low | **WALT `ds > cra` lines** | 15 residual `WALT-BUG ds > cra` lines during boot; `walt_debug_initial_values()` (`walt-618/walt.h:1408`) temporarily print-only until cleaned up. |
-| Low | **MiTEE `miteelog`** | Exits 255 — stock `mitee_dlkm.ko` `mitee_memlog_probe()` creates `/proc/mitee_log` and `/proc/mitee_log_key` (not yet implemented in `recon/`; stopped by `haotian_618_fixes`). |
-| Low | **NFC physical card tap** | `-107` only observed after reset / eSE open; needs real card tap verification. |
 | Low | **Light Sensor `Cct Sensor`** | `TCS3720` ALS/Raw Data live; `TCS3720ALSPRX Cct Sensor` only emits when a client (e.g. CIT 29) subscribes — needs re-check. |
 | Planned | **MiCode SM8750 Modules** | Tier 1: `perfmgr` + `penalty.ko` + `msm_performance` + `dcvs_arbi`/`speed_touch` (plus missing DCVS bits); Tier 2: `mpam` (6 `.ko`) + `cdsprm` + `mem-hooks`/`mem-offline`/`llcc_perfmon`; Tier 3: `lz4asm`. |
 | Low | **Unverified peripherals** | `msm_video` hardware **decode**, camera full CIT/video/photo re-test (incl. 5x tele), face unlock UI enrollment/recognition, headphone jack, OTG, wireless/reverse charging, DP output, magnetic hall sensor. |
