@@ -34,7 +34,7 @@ COMMON_ARGS=(
   CONFIG_ARCH_SUN=y
 )
 
-all_keys=(ashmem sync_fence hw_fence msm_ext_display mmrm synx securemsm spu bt touch display graphics dsp camera audio_core rmnet_core rmnet_aps rmnet_offload rmnet_perf rmnet_perf_tether rmnet_sch rmnet_wlan smem_mailbox wlan_platform rmnet_mem dataipa wlan)
+all_keys=(ashmem sync_fence hw_fence msm_ext_display mmrm synx securemsm spu stm_nfc stm_st54se bt touch display graphics dsp camera audio_core rmnet_core rmnet_aps rmnet_offload rmnet_perf rmnet_perf_tether rmnet_sch rmnet_wlan smem_mailbox wlan_platform rmnet_mem dataipa wlan)
 if [ "$#" -gt 0 ]; then
   keys=("$@")
 else
@@ -50,6 +50,8 @@ declare -A MODDIR=(
   [synx]="$OOT/synx-kernel"
   [securemsm]="$OOT/securemsm-kernel"
   [spu]="$OOT/spu-kernel"
+  [stm_nfc]="$ROOT/sm8750-modules/st/opensource/driver"
+  [stm_st54se]="$ROOT/sm8750-modules/st/opensource/eSE-driver"
   [bt]="$OOT/bt-kernel"
   [touch]="$OOT/touch-drivers"
   [display]="$OOT/display-drivers"
@@ -101,6 +103,10 @@ EXTRA_VARS_FOR() {
       echo "SSG_MODULE_ROOT=$OOT/securemsm-kernel" ;;
     spu)
       echo "SPU_ROOT=$OOT/spu-kernel" ;;
+    stm_nfc)
+      echo "NFC_ROOT=$ROOT/sm8750-modules/st/opensource/driver CONFIG_NFC_STM_SECURE_PERIPHERAL=y" ;;
+    stm_st54se)
+      echo "" ;;
     bt)
       echo "BT_ROOT=$OOT/bt-kernel KERNEL_SRC=$KSRC" ;;
     touch)
@@ -152,7 +158,7 @@ for key in "${keys[@]}"; do
     kcflags="$kcflags -Wno-address-of-packed-member -Wno-error=address-of-packed-member -Wno-error=unused-but-set-variable -Wno-error=default-const-init-var-unsafe"
   fi
   case "$key" in
-    rmnet_*|audio_core|spu|securemsm|bt)
+    rmnet_*|audio_core|spu|securemsm|stm_nfc|stm_st54se|bt)
       kcflags="$kcflags -Wno-missing-prototypes -Wno-error=missing-prototypes" ;;
   esac
   echo "=== building OOT module: $key ($moddir) ==="
