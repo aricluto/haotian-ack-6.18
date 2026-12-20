@@ -666,6 +666,7 @@ int tee_shm_get_fd(struct tee_shm *shm)
 		tee_shm_put(shm);
 	return fd;
 }
+EXPORT_SYMBOL_GPL(tee_shm_get_fd);
 
 /**
  * tee_shm_free() - Free shared memory
