@@ -243,7 +243,11 @@ void of_iommu_get_resv_regions(struct device *dev, struct list_head *list)
 			phandle = be32_to_cpup(maps++);
 			np = of_find_node_by_phandle(phandle);
 
-			if (np == dev->of_node) {
+			if (np != dev->of_node) {
+				of_node_put(np);
+				continue;
+			}
+			{
 				int prot = IOMMU_READ | IOMMU_WRITE;
 				struct iommu_resv_region *region;
 				enum iommu_resv_type type;
@@ -254,8 +258,13 @@ void of_iommu_get_resv_regions(struct device *dev, struct list_head *list)
 					prot |= IOMMU_CACHE;
 
 				maps = of_translate_dma_region(np, maps, &iova, &length);
+				if (!maps) {
+					of_node_put(np);
+					break;
+				}
 				if (length == 0) {
 					dev_warn(dev, "Cannot reserve IOVA region of 0 size\n");
+					of_node_put(np);
 					continue;
 				}
 				type = iommu_resv_region_get_type(dev, &phys, iova, length);
@@ -265,6 +274,7 @@ void of_iommu_get_resv_regions(struct device *dev, struct list_head *list)
 				if (region)
 					list_add_tail(&region->list, list);
 			}
+			of_node_put(np);
 		}
 	}
 #endif
