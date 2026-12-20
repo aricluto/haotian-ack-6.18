@@ -1500,6 +1500,11 @@ static struct snd_soc_dai_link msm_sun_dai_links[
 			ARRAY_SIZE(msm_tdm_dai_links)];
 
 
+static int match_cs40l26_codec_dev(struct device *dev, const void *data)
+{
+	return !strncmp(dev_name(dev), "cs40l26-codec", strlen("cs40l26-codec"));
+}
+
 static int msm_populate_dai_link_component_of_node(
 					struct snd_soc_card *card)
 {
@@ -1529,8 +1534,27 @@ static int msm_populate_dai_link_component_of_node(
 				index = of_property_match_string(cdev->of_node,
 						"asoc-codec-names",
 						dai_link[i].codecs[j].name);
-				if (index < 0)
+				if (index < 0) {
+					if (dai_link[i].codecs[j].dai_name &&
+					    !strcmp(dai_link[i].codecs[j].dai_name,
+						    "cs40l26-pcm")) {
+						struct device *cs_dev = bus_find_device(
+							&platform_bus_type, NULL, NULL,
+							match_cs40l26_codec_dev);
+						if (cs_dev) {
+							const char *cname = devm_kstrdup(
+								cdev, dev_name(cs_dev),
+								GFP_KERNEL);
+							put_device(cs_dev);
+							if (!cname) {
+								ret = -ENOMEM;
+								goto err;
+							}
+							dai_link[i].codecs[j].name = cname;
+						}
+					}
 					continue;
+				}
 				np = of_parse_phandle(cdev->of_node,
 						      "asoc-codec",
 						      index);
