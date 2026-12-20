@@ -244,6 +244,12 @@ static inline bool _walt_can_migrate_task(struct task_struct *p, int dst_cpu,
 	if (wrq->push_task == p)
 		return false;
 
+	if (is_vip_task(p))
+		return false;
+
+	if (plat_game_should_skip_migrate(p, dst_cpu))
+		return false;
+
 	if (pipeline_in_progress() && walt_pipeline_low_latency_task(p))
 		return false;
 
@@ -938,6 +944,11 @@ static void walt_newidle_balance(struct rq *this_rq,
 
 	help_min_cap = should_help_min_cap(this_cpu);
 	raw_spin_unlock(&this_rq->__lock);
+
+	if (vip_sched_newidle_balance(this_rq)) {
+		*pulled_task = 1;
+		goto unlock;
+	}
 
 	/*
 	 * careful, we dropped the lock, and has to be acquired

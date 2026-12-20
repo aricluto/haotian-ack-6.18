@@ -512,7 +512,14 @@ static void enqueue_vip_task(struct rq *rq, struct task_struct *p)
 		return;
 
 	vip = task_to_vip(p);
-	if (!vip || !vip->prio || !list_empty(&vip->entry))
+	if (!vip)
+		return;
+
+	/* task_struct data is zeroed on allocation; tolerate a missed vip_init_task. */
+	if (unlikely(!vip->entry.next || !vip->entry.prev))
+		INIT_LIST_HEAD(&vip->entry);
+
+	if (!vip->prio || !list_empty(&vip->entry))
 		return;
 
 	vrq = &per_cpu(vip_rq, cpu_of(rq));
@@ -541,7 +548,13 @@ static void dequeue_vip_task(struct rq *rq, struct task_struct *p)
 		return;
 
 	vip = task_to_vip(p);
-	if (!vip || !vip->prio || list_empty(&vip->entry))
+	if (!vip)
+		return;
+
+	if (unlikely(!vip->entry.next || !vip->entry.prev))
+		INIT_LIST_HEAD(&vip->entry);
+
+	if (!vip->prio || list_empty(&vip->entry))
 		return;
 
 	vrq = &per_cpu(vip_rq, cpu_of(rq));
@@ -753,6 +766,54 @@ void vip_sched_replace_next_task_fair(struct rq *rq, struct task_struct **p,
 	trace_vip_replace_next_task(task, vip->prio, picked ? picked->pid : -1, wait_picked);
 }
 EXPORT_SYMBOL_GPL(vip_sched_replace_next_task_fair);
+
+bool vip_sched_replace_next_task_fair_618(struct rq *rq,
+		struct task_struct **p, struct task_struct *prev)
+{
+	struct vip_rq *vrq = &per_cpu(vip_rq, cpu_of(rq));
+	struct vip_task *vip;
+	struct task_struct *task, *picked;
+	u64 now, wait_picked = 0, wait_vip;
+
+	if (list_empty(&vrq->vip_list))
+		return false;
+
+	picked = *p;
+	if (picked && picked->nr_cpus_allowed == 1) {
+		trace_vip_replace_next_task(picked, 0, picked->pid, 0);
+		return false;
+	}
+
+	vip = list_first_entry(&vrq->vip_list, struct vip_task, entry);
+	task = vip_to_task(vip);
+
+	if (task && task != prev && (task->on_cpu == 1 || task->on_rq == 0 ||
+		task->on_rq == TASK_ON_RQ_MIGRATING ||
+		task_cpu(task) != cpu_of(rq))) {
+		WARN_ONCE(1, "vip replace task error, pid=%d, on_cpu=%d, on_rq=%d, task_cpu=%d, cpu=%d\n",
+				task->pid, task->on_cpu, task->on_rq,
+				task_cpu(task), cpu_of(rq));
+		return false;
+	}
+
+	now = rq_clock(rq);
+	if (picked)
+		wait_picked = vip_wait_time(rq, picked, now);
+	wait_vip = vip_wait_time(rq, task, now);
+
+	if (wait_picked > g_wait_time_thres && wait_vip < g_vip_wait_time_thres) {
+		if (rq->curr != picked)
+			vrq->last_grace_ts = now;
+		trace_vip_replace_next_task(picked, 0, picked->pid, wait_picked);
+		return false;
+	}
+
+	*p = task;
+	trace_vip_replace_next_task(task, vip->prio,
+			picked ? picked->pid : -1, wait_picked);
+	return true;
+}
+EXPORT_SYMBOL_GPL(vip_sched_replace_next_task_fair_618);
 
 void vip_sched_check_preempt_wakeup(struct rq *rq, struct task_struct *p,
 		bool *preempt, bool *nopreempt, int wake_flags, struct sched_entity *se,

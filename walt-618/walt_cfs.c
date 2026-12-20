@@ -1442,6 +1442,9 @@ static void walt_cfs_check_preempt_wakeup(void *unused, struct rq *rq, struct ta
 	if (unlikely(walt_disabled))
 		return;
 
+	vip_sched_check_preempt_wakeup(rq, p, preempt, nopreempt,
+			wake_flags, se, pse, 0);
+
 	p_is_mvp = !list_empty(&wts_p->mvp_list) && wts_p->mvp_list.next;
 	curr_is_mvp = !list_empty(&wts_c->mvp_list) && wts_c->mvp_list.next;
 
@@ -1500,6 +1503,9 @@ static void walt_cfs_replace_next_task_fair(void *unused, struct rq *rq, struct 
 	struct task_struct *mvp;
 
 	if (unlikely(walt_disabled))
+		return;
+
+	if (vip_sched_replace_next_task_fair_618(rq, p, prev))
 		return;
 
 	if ((*p) && (*p) != prev &&

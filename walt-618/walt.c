@@ -4763,6 +4763,7 @@ static void android_rvh_wake_up_new_task(void *unused, struct task_struct *new)
 	if (unlikely(walt_disabled))
 		return;
 	init_new_task_load(new);
+	vip_init_task(new);
 	add_new_task_to_grp(new);
 }
 
@@ -4902,6 +4903,9 @@ static void android_rvh_enqueue_task(void *unused, struct rq *rq,
 		double_enqueue = true;
 	}
 
+	if (walt_fair_task(p) && !double_enqueue)
+		vip_sched_enqueue_task_fair(rq, p, flags);
+
 	wallclock = walt_rq_clock(rq);
 	if (wts->enqueue_after_migration != 0) {
 		wallclock = walt_sched_clock();
@@ -4996,6 +5000,9 @@ static void android_rvh_dequeue_task(void *unused, struct rq *rq,
 		double_dequeue = true;
 	}
 
+	if (walt_fair_task(p))
+		vip_sched_dequeue_task_fair(rq, p, flags);
+
 	wts->prev_on_rq = 2;
 	if (p == wrq->ed_task)
 		is_ed_task_present(rq, walt_rq_clock(rq), p);
@@ -5078,6 +5085,8 @@ static void android_rvh_try_to_wake_up(void *unused, struct task_struct *p)
 	u64 wallclock;
 	unsigned int old_load;
 	struct walt_related_thread_group *grp = NULL;
+
+	plat_get_wakeup_info(p);
 
 	if (unlikely(walt_disabled))
 		return;
@@ -5251,6 +5260,8 @@ static void android_vh_scheduler_tick(void *unused, struct rq *rq)
 		set_preferred_cluster(grp);
 	rcu_read_unlock();
 
+	vip_sched_scheduler_tick(rq);
+	plat_mi_game_scheduler_tick(rq);
 	walt_lb_tick(rq);
 
 	/* IPC based smart FMAX */
@@ -5307,6 +5318,8 @@ static void android_rvh_schedule(void *unused, struct task_struct *prev,
 		return;
 
 	wallclock = walt_rq_clock(rq);
+	vip_sched_schedule(prev, next, rq);
+	plat_mi_game_schedule(prev, next, rq);
 
 	/*
 	 * reset mvp arrival time as we are switching to non-CFS task
@@ -5331,6 +5344,8 @@ static void android_rvh_sched_fork_init(void *unused, struct task_struct *p)
 	if (unlikely(walt_disabled))
 		return;
 
+	vip_init_task(p);
+	plat_mi_game_task_fork(p);
 	__sched_fork_init(p);
 }
 
@@ -5574,11 +5589,13 @@ static int walt_init_stop_handler(void *data)
 	/* existing tasks get a demand of 0, including idle task */
 	for_each_process_thread(g, p) {
 		init_new_task_load(p);
+		vip_init_task(p);
 	}
 
 	for_each_possible_cpu(cpu) {
 		/* Create task members for idle thread */
 		init_new_task_load(cpu_rq(cpu)->idle);
+		vip_init_task(cpu_rq(cpu)->idle);
 		walt_flag_set(cpu_rq(cpu)->idle, WALT_IDLE_TASK_BIT, 1);
 	}
 
@@ -5590,6 +5607,7 @@ static int walt_init_stop_handler(void *data)
 
 
 		walt_sched_init_rq(rq);
+		vip_init_rq(cpu_of(rq));
 
 		wrq = &per_cpu(walt_rq, cpu_of(rq));
 		wrq->window_start = tick_sched_clock;

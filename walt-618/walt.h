@@ -21,6 +21,8 @@
 #include <linux/sched/clock.h>
 #include <trace/hooks/cgroup.h>
 
+#include "walt_xiaomi.h"
+
 #define MSEC_TO_NSEC (1000 * 1000)
 
 #ifdef CONFIG_HZ_300
