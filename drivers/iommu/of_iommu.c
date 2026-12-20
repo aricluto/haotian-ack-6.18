@@ -203,6 +203,34 @@ iommu_resv_region_get_type(struct device *dev,
  *
  *   Documentation/devicetree/bindings/reserved-memory/reserved-memory.txt
  */
+static void of_iommu_node_cells(struct device_node *np, int *na, int *ns,
+				bool *has_direct_cells)
+{
+	struct device_node *parent = of_get_parent(np);
+	struct device_node *p;
+	u32 cells;
+
+	*na = 1;
+	*ns = 1;
+	*has_direct_cells = parent &&
+		of_property_present(parent, "#address-cells") &&
+		of_property_present(parent, "#size-cells");
+
+	for (p = parent; p; p = p->parent) {
+		if (!of_property_read_u32(p, "#address-cells", &cells)) {
+			*na = cells;
+			break;
+		}
+	}
+	for (p = parent; p; p = p->parent) {
+		if (!of_property_read_u32(p, "#size-cells", &cells)) {
+			*ns = cells;
+			break;
+		}
+	}
+	of_node_put(parent);
+}
+
 void of_iommu_get_resv_regions(struct device *dev, struct list_head *list)
 {
 #if IS_ENABLED(CONFIG_OF_ADDRESS)
@@ -238,12 +266,23 @@ void of_iommu_get_resv_regions(struct device *dev, struct list_head *list)
 
 		while (maps < end) {
 			struct device_node *np;
+			bool has_direct_cells;
+			int na, ns;
 			u32 phandle;
 
 			phandle = be32_to_cpup(maps++);
 			np = of_find_node_by_phandle(phandle);
+			if (!np)
+				break;
+
+			of_iommu_node_cells(np, &na, &ns, &has_direct_cells);
+			if (end - maps < na + ns) {
+				of_node_put(np);
+				break;
+			}
 
 			if (np != dev->of_node) {
+				maps += na + ns;
 				of_node_put(np);
 				continue;
 			}
@@ -257,10 +296,16 @@ void of_iommu_get_resv_regions(struct device *dev, struct list_head *list)
 				if (of_dma_is_coherent(dev->of_node))
 					prot |= IOMMU_CACHE;
 
-				maps = of_translate_dma_region(np, maps, &iova, &length);
-				if (!maps) {
-					of_node_put(np);
-					break;
+				if (has_direct_cells) {
+					maps = of_translate_dma_region(np, maps, &iova, &length);
+					if (!maps) {
+						of_node_put(np);
+						break;
+					}
+				} else {
+					iova = of_read_number(maps, na);
+					length = of_read_number(maps + na, ns);
+					maps += na + ns;
 				}
 				if (length == 0) {
 					dev_warn(dev, "Cannot reserve IOVA region of 0 size\n");
