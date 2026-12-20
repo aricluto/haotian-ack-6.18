@@ -501,8 +501,9 @@ static int ctrl_cmd_del_client(struct sockaddr_qrtr *from,
 
 		ret = kernel_sendmsg(qrtr_ns.sock, &msg, &iv, 1, sizeof(pkt));
 		if (ret < 0 && ret != -ENODEV) {
-			pr_err("failed to send del client cmd\n");
-			return ret;
+			pr_err_ratelimited("failed to send del client cmd to %u:%u: %d\n",
+					   srv->node, srv->port, ret);
+			continue;
 		}
 	}
 	return 0;
@@ -731,8 +732,8 @@ static void qrtr_ns_worker(struct work_struct *work)
 		}
 
 		if (ret < 0)
-			pr_err_ratelimited("failed while handling packet from %d:%d",
-			       sq.sq_node, sq.sq_port);
+			pr_err_ratelimited("failed while handling packet cmd=%u from %d:%d: %d\n",
+					   cmd, sq.sq_node, sq.sq_port, ret);
 	}
 
 	kfree(recv_buf);
