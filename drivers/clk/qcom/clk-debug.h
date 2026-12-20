@@ -93,6 +93,7 @@ extern const struct clk_ops clk_debug_mux_ops;
 int clk_debug_measure_register(struct clk_hw *hw);
 int devm_clk_register_debug_mux(struct device *pdev, struct clk_debug_mux *mux);
 void clk_debug_measure_add(struct clk_hw *hw, struct dentry *dentry);
+int clk_debug_mc_cc_get(void *data, u64 *val);
 int map_debug_bases(struct platform_device *pdev, const char *base,
 		    struct clk_debug_mux *mux);
 

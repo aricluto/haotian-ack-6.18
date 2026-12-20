@@ -597,6 +597,36 @@ struct kobject *qcom_dcvs_kobject_get(enum dcvs_hw_type type)
 }
 EXPORT_SYMBOL_GPL(qcom_dcvs_kobject_get);
 
+u32 get_ddr_freq(void)
+{
+	struct dcvs_hw *hw;
+	struct dcvs_path *path;
+	u32 cur_freq = 0;
+	int i, cpu;
+
+	if (!dcvs_data || !dcvs_data->inited)
+		return 0;
+
+	hw = dcvs_data->hw_devs[DCVS_DDR];
+	if (!hw)
+		return 0;
+
+	for (i = 0; i < NUM_DCVS_PATHS; i++) {
+		path = hw->dcvs_paths[i];
+		if (!path)
+			continue;
+		if (path->type != DCVS_PERCPU_PATH) {
+			cur_freq = max(cur_freq, path->cur_freq.ib);
+			continue;
+		}
+		for_each_possible_cpu(cpu)
+			cur_freq = max(cur_freq, path->percpu_cur_freqs[cpu]);
+	}
+
+	return cur_freq;
+}
+EXPORT_SYMBOL_GPL(get_ddr_freq);
+
 int qcom_dcvs_hw_minmax_get(enum dcvs_hw_type hw_type, u32 *min, u32 *max)
 {
 	struct dcvs_hw *hw;

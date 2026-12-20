@@ -497,6 +497,33 @@ exit:
 DEFINE_DEBUGFS_ATTRIBUTE(clk_measure_fops, clk_debug_measure_get,
 			 clk_debug_measure_set, "%lld\n");
 
+int clk_debug_mc_cc_get(void *data, u64 *val)
+{
+	struct clk_hw *hw = data;
+	int i, num;
+
+	if (!val || !measure)
+		return -EINVAL;
+
+	if (!hw) {
+		num = clk_hw_get_num_parents(measure);
+		for (i = 0; i < num; i++) {
+			struct clk_hw *parent = clk_hw_get_parent_by_index(measure, i);
+
+			if (parent && clk_hw_get_name(parent) &&
+			    !strcmp(clk_hw_get_name(parent), "mc_cc_debug_mux")) {
+				hw = parent;
+				break;
+			}
+		}
+	}
+	if (!hw)
+		return -ENODEV;
+
+	return clk_debug_measure_get(hw, val);
+}
+EXPORT_SYMBOL_GPL(clk_debug_mc_cc_get);
+
 void clk_debug_measure_add(struct clk_hw *hw, struct dentry *dentry)
 {
 	debugfs_create_file("clk_measure", 0444, dentry, hw, &clk_measure_fops);
