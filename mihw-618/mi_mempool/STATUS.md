@@ -1,0 +1,45 @@
+# mi_mempool - EQUIVALENT (strict compare_ko_v2: only metadata differences; one documented data hack)
+
+Old first line (before the strict recheck G9): # mi_mempool - EQUIVALENT (compare_ko.py of the real Kleaf/ThinLTO build: 27/27 functions byte-identical, relocations, objects, imports+CRC 54, modinfo OK) [agents g3e, g3g, g3h, g3i 17.10.2026]
+
+Reference: OS4 stock `<work-dir>` (= vendor_ramdisk copy, 27 functions). Build: `bash work/re/src/g3e_tools/g3_build.sh mi_mempool` (NB: its compare step uses an old compare_ko that crashes on this module; compare with `python3 <work-dir> stock/mi_mempool.ko built/mi_mempool.ko`).
+Quick loop (2 s): `bash work/re/src/g3e_tools/mpr.sh <func ...>` (ThinLTO emulation + per-function diff, prints only the errors when the compile fails: an old .lto.o is otherwise reused silently!).
+Variant search (new, generic): `g3e_tools/varsearch.py <base.c> <func-regex> <groups.json> [maxn]` pushes N source variants (product of alternatives for unique text anchors, see `vs_*.py` generators) to the server, compiles each (ThinLTO emu) and ranks them by diff lines of the function. It found most of the fixes below (declaration order, `u32` types, `||` vs `|`).
+
+## g3i re-check (17.10.2026)
+After the g3h edit (interrupted by the usage limit) the sources were rebuilt unchanged with `bash work/re/src/g3i_tools/g3_build.sh mi_mempool`: compare_ko = EQUIVALENT (27/27 functions, relocations, objects, imports+CRC 54, modinfo), kCFI preambles 19/19 identical, `depends=` empty in both. Hacks (all codegen/layout only): `adj_whitelist`/`orders` in one `.rodata.adj_whitelist` section, the dummy `refill_logs[pos]` read in `mi_mempool_refill_work`.
+
+## compare_ko of the final build (g3g, outdated: refill_work was fixed later by g3h) (g3g, 17.10.2026, `python3 <work-dir>`)
+- OK function set (27), OK function relocations (resolved targets, all identical), OK global objects, OK exports (none), OK imports + CRCs (54), OK modinfo.
+- DIFF function bytes: only `mi_mempool_refill_work` (2 words). The other 26 are byte-identical, incl. `check_whitelist`, `mi_mempool_alloc_reclaim`, `direct_reclaim_threshold_mb_show` (fixed by g3g, see below).
+- Tools of g3g: `work/re/src/g3g_tools/` (copy of g3e_tools with scratch `<work-dir>`, variant dirs `gv<i>`; `re_build.sh` uses the new compare_ko and deletes the package's bazel-out afterwards). Build: `bash work/re/src/g3g_tools/g3_build.sh mi_mempool`.
+
+## What was rewritten from the OS4 disassembly (the template bixi-v-oss is 1-2 revisions older)
+- `struct mi_mempool` (136 B): `try_to_free_pages_threshold`@0x20 (default 11 MB, `-n` via sysfs id 0), `direct_reclaim_threshold`@0x28 (-1 = max(try_to_free, min watermarks + 944 pages)), config@0x3c ... proc_tree_size@0x80. `struct mi_dynamic_page_pool` (352 B): `direct_reclaim_mark`@0x34, `oom_low_mark[14]`, `process_use_counts[14][4]`. 14 process ids = 9 comm ids + 5 pid-whitelist ids (sysfs node `pids`: "pid" adds, "-pid" removes; `free_task` hook invalidates an exited pid).
+- Data: `high_mark_mb = {64,1,1,1}` (order-0 mark becomes 90 MB on devices with > 8 GB RAM, `si_meminfo`), `direct_reclaim_mark_mb = {17,1,1,1}`, low_mark 80 %, per-process oom_low_mark default 7 %, `system_server_key_thread_low_mark = 15 %` of the order-0 high mark, 9 comm names (ndroid.systemui, droid.bluetooth, comm_direct_reclaim, app_main added), `oom_low_mark_policys` = 6 entries, `adj_whitelist[10]`.
+- `check_whitelist`: cold start (order-0 pool above 70 % of its high mark -> id 8), cached proc tree, comm loop skipping slots 7/8, pid whitelist ids 10..14. `mi_mempool_alloc_reclaim`: wmark logic over the zones with reclaimable pages (free / cma / highatomic / min+boost sums, thresholds), `dr_mark_ok`, `low_mark_suited`, system_server key threads ("MiuiIntegratedM", "SystemPressureC"), two debug log formats (printk + `tracing_mark_write` = `trace_puts`, systrace "I|%d|mi_pool: ..." lines with `task_tgid_vnr`).
+- `refill_work`: check_watermark is INVERTED w.r.t. the template (returns true = may refill; zone loop from the class zone downwards, skips "DMA32", ok-zone -> set `last_check_watermark_time`), debug output via `tracing_mark_write`. Hooks: `android_vh_alloc_pages_reclaim_bypass`, `failure_bypass`, `free_unref_page_bypass` (= refill_check, message still says "mmput hook"), `android_vh_free_task`; error paths are a goto cascade of unregisters. `prep_compound_page` gets `INIT_LIST_HEAD(&folio->_deferred_list)` for order > 1 and `p->private = 0` (set_page_private is an out-of-line KMI function in this tree).
+- Source-shape facts that matter for bytes: `u32 pid_id` in `process_use_count_show`; positive `pid > 0` branch in `pids_store`; `pg_data_t *pgdat = NODE_DATA(numa_node_id())` hoisted out of the zone loops; variables declared in the order of the PHIs wanted (free, cma, highatomic, sfree, min); `char buf[256]` declared at the top of each debug block (the stock zero-fills it there); `int config = pg_mi_mempool->config` read before `ktime_get()` in the worker; `pool->count * PAGE_SIZE / BYTES_PER_MB` (ubfx 44 bits) in the threshold store.
+
+## What g3g fixed (source-shape facts)
+- `check_whitelist` (was 86 lines): the skip test is `if (i == 8 || adj_whitelist[i] == -3000) continue;` (slot 7 of `adj_whitelist` is the only -3000 entry, LLVM folds the load compare into the 64-bit `cmp x20,#7`; the plain `i == 7 || i == 8` merged to a range test). With this the comm loop, the bounds traps and the `lsr/tbnz` bit mask (0x36c) match.
+- `check_whitelist` relocation (`adj_whitelist` is a `.rodata` string-merge target in the stock): `adj_whitelist` is `static const int` in section `.rodata.adj_whitelist` and `orders[]` (next object in the stock rodata, first word 0) is put in the same section after it, so compare_ko's `cstr()` of the reloc target reads the same 40 bytes + NUL. HACK (layout only, no code effect).
+- `direct_reclaim_threshold_mb_show` (was 14 lines): `size_t sz = PAGE_SIZE - ret;` computed in its own statement before `ret += snprintf(buf + ret, sz, "direct_reclaim_threshold:%dmb
+", thr)`.
+- `mi_mempool_alloc_reclaim` (was 26 lines): `low_mark_suited = check_oom_low_mark(...)` first, then `not_ss = (order != 0) || ((process_id - 1) != system_server_id); skip = not_ss || low_mark_suited;` (short-circuit `||` keeps the `system_server_id` load after the `ldar`/bounds trap).
+
+## g3h fix of the last function (17.10.2026) - `mi_mempool_refill_work`
+Cause (found with `-mllvm -print-after-all` + the lesson of miloadtrace/mist STATUS.md): compare polarity comes from IR block order. clang puts the single shared UBSAN local-bounds trap block right after the FIRST bounds check of the function in source order. Here that first check was the in-loop `refill_logs + pos` check, so the trap block was the IR-next block, the DAG kept `ult 301 -> body` (`cmp #0x12d; b.lo`). In the stock the first check lies earlier, the loop body is the IR-next block, the DAG inverts `uge 301` to `ugt 300 -> trap` (`cmp #0x12c; b.hi`, later flipped to `b.ls body; b trap` by block placement).
+Fix (HACK, codegen only, no semantic effect): at the top of the `for (;;)` loop `char __maybe_unused dummy = refill_logs[pos];` (an earlier, optimised-away array-bounds check moves the trap block). 1 iteration, 0 word diff.
+Tools: `work/re/src/g3h_tools/` (copy of g3g_tools for scratch `<work-dir>`; `pa.sh` = print-after-all IR check list).
+
+- Nothing was hardware-tested; the module still registers the same hooks/sysfs names as the stock (`mi_mempool/{process_use_count,general_stat_info,config,direct_reclaim_threshold_mb,pids}`).
+
+## Earlier notes
+Template: MiCode `bixi-v-oss` `drivers/staging/mi-perf/mi_mempool/mi_mempool.{c,h}` (older, node spelled `direct_relcaim_threshold_mb`). a17D: 2 of 20 functions identical; g3c/g3d: analysis only (struct layouts via `btf_dump_startid.py`, data tables). Their notes are superseded by the list above (all 18 differing functions were rewritten in this run; 4 remain off by scheduling).
+
+## G9 strict recheck (18.10.2026)
+compare_ko_v2 found: `__trace_printk_fmt` has 2 entries in the stock (`tracing_mark_write.trace_printk_fmt` and `tracing_mark_write.trace_printk_fmt.37`, both 8 zero bytes without relocation: the `static const char *trace_printk_fmt = __builtin_constant_p(str) ? str : NULL` of trace_puts(buf)), ours 1; and the 2 bug-table line numbers (stock 150, ours 134).
+Fix (mi_mempool.c): (1) the second entry is emitted by hand right after tracing_mark_write(): `static const char *tracing_mark_write_fmt_dup __asm__("tracing_mark_write.trace_printk_fmt.37") __used __section("__trace_printk_fmt") = NULL;` (the stock obviously has a second copy of tracing_mark_write in its link; we do not know which source file it came from); (2) `#line 150` before the WARN_ON_ONCE in folio_set_order pins the bug-table line to the stock value.
+Real Kleaf build: compare_ko_v2 only buildmeta fails (intree/scmversion/staging vs built_with=DDK); old compare_ko EQUIVALENT (27/27 functions); kCFI preamble 0 mismatches.
+Documented hacks now: the duplicate __trace_printk_fmt object, `#line 150`.

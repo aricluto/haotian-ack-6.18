@@ -34,7 +34,7 @@ COMMON_ARGS=(
   CONFIG_ARCH_SUN=y
 )
 
-all_keys=(ashmem sync_fence hw_fence msm_ext_display mmrm synx securemsm spu mitee_recon stm_nfc stm_st54se touch display graphics dsp camera eva video audio_core bt rmnet_mem dataipa rmnet_core rmnet_aps rmnet_offload rmnet_perf rmnet_perf_tether rmnet_sch rmnet_shs rmnet_wlan smem_mailbox wlan_platform wlan walt)
+all_keys=(ashmem sync_fence hw_fence msm_ext_display mmrm synx securemsm spu mitee_recon stm_nfc stm_st54se touch display graphics dsp camera eva video audio_core bt rmnet_mem dataipa rmnet_core rmnet_aps rmnet_offload rmnet_perf rmnet_perf_tether rmnet_sch rmnet_shs rmnet_wlan smem_mailbox wlan_platform wlan walt perfmgr msm_performance dcvs_scmi dcvs_arbi sched_penalty plat_common perf_actuator mist vip_sched mi_game rtg xr_qi xr_qs mi_wq_dynamic_priority mi_wmark mi_mempool dynamic_readahead scene_swappiness millet_core binder_gki millet_pkg millet_binder millet_hs millet_sig millet_oem_cgroup mpam cdsprm mem_ext)
 if [ "$#" -gt 0 ]; then
   keys=("$@")
 else
@@ -52,6 +52,34 @@ declare -A MODDIR=(
   [spu]="$OOT/spu-kernel"
   [mitee_recon]="$ROOT/out-mitee-ida/recon"
   [walt]="$ROOT/walt-618"
+  [perfmgr]="$ROOT/mihw-618/perfmgr"
+  [msm_performance]="$ROOT/mihw-618/msm_performance"
+  [dcvs_scmi]="$ROOT/mihw-618/dcvs_scmi"
+  [dcvs_arbi]="$ROOT/mihw-618/dcvs_arbi"
+  [sched_penalty]="$ROOT/mihw-618/penalty"
+  [plat_common]="$ROOT/mihw-618/plat_common"
+  [perf_actuator]="$ROOT/mihw-618/perf_actuator"
+  [mist]="$ROOT/mihw-618/mist"
+  [vip_sched]="$ROOT/mihw-618/vip_sched"
+  [mi_game]="$ROOT/mihw-618/mi_game"
+  [rtg]="$ROOT/mihw-618/rtg"
+  [xr_qi]="$ROOT/mihw-618/xr_qi"
+  [xr_qs]="$ROOT/mihw-618/xr_qs"
+  [mi_wq_dynamic_priority]="$ROOT/mihw-618/mi_wq_dynamic_priority"
+  [mi_wmark]="$ROOT/mihw-618/mi_wmark"
+  [mi_mempool]="$ROOT/mihw-618/mi_mempool"
+  [dynamic_readahead]="$ROOT/mihw-618/dynamic_readahead"
+  [scene_swappiness]="$ROOT/mihw-618/scene_swappiness"
+  [millet_core]="$ROOT/mihw-618/millet_core"
+  [binder_gki]="$ROOT/mihw-618/binder_gki"
+  [millet_pkg]="$ROOT/mihw-618/millet_pkg"
+  [millet_binder]="$ROOT/mihw-618/millet_binder"
+  [millet_hs]="$ROOT/mihw-618/millet_hs"
+  [millet_sig]="$ROOT/mihw-618/millet_sig"
+  [millet_oem_cgroup]="$ROOT/mihw-618/millet_oem_cgroup"
+  [mpam]="$ROOT/mihw-618/mpam"
+  [cdsprm]="$ROOT/mihw-618/cdsprm"
+  [mem_ext]="$ROOT/mihw-618/mem_ext"
   [stm_nfc]="$ROOT/sm8750-modules/st/opensource/driver"
   [stm_st54se]="$ROOT/sm8750-modules/st/opensource/eSE-driver"
   [bt]="$OOT/bt-kernel"
@@ -109,7 +137,7 @@ EXTRA_VARS_FOR() {
       echo "SPU_ROOT=$OOT/spu-kernel" ;;
     mitee_recon)
       echo "KBUILD_MODPOST_WARN=1" ;;
-    walt)
+    walt|perfmgr|msm_performance|dcvs_scmi|dcvs_arbi|sched_penalty|plat_common|perf_actuator|mist|vip_sched|mi_game|rtg|xr_qi|xr_qs|mi_wq_dynamic_priority|mi_wmark|mi_mempool|dynamic_readahead|scene_swappiness|millet_core|binder_gki|millet_pkg|millet_binder|millet_hs|millet_sig|millet_oem_cgroup|mpam|cdsprm|mem_ext)
       echo "" ;;
     stm_nfc)
       echo "NFC_ROOT=$ROOT/sm8750-modules/st/opensource/driver CONFIG_NFC_STM_SECURE_PERIPHERAL=y" ;;

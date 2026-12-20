@@ -150,6 +150,18 @@ static unsigned long cpu_util_without(int cpu, struct task_struct *p)
 	return min_t(unsigned long, util, arch_scale_cpu_capacity(cpu));
 }
 
+unsigned long walt_cpu_util_without(int cpu, struct task_struct *p)
+{
+	return cpu_util_without(cpu, p);
+}
+EXPORT_SYMBOL_GPL(walt_cpu_util_without);
+
+unsigned long walt_get_capacity_orig_of(int cpu)
+{
+	return arch_scale_cpu_capacity(cpu);
+}
+EXPORT_SYMBOL_GPL(walt_get_capacity_orig_of);
+
 static inline bool walt_task_skip_min_cpu(struct task_struct *p)
 {
 	struct walt_task_struct *wts = (struct walt_task_struct *) p->android_vendor_data1;

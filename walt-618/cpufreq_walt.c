@@ -106,6 +106,7 @@ struct waltgov_cpu {
 };
 
 DEFINE_PER_CPU(struct waltgov_callback *, waltgov_cb_data);
+EXPORT_SYMBOL_GPL(waltgov_cb_data);
 static DEFINE_PER_CPU(struct waltgov_cpu, waltgov_cpu);
 static DEFINE_PER_CPU(struct waltgov_tunables *, cached_tunables);
 
@@ -1634,6 +1635,32 @@ static struct cpufreq_governor walt_gov = {
 	.limits			= waltgov_limits,
 	.owner			= THIS_MODULE,
 };
+
+void waltgov_force_update_cpu(int cpu, unsigned int flags)
+{
+	struct waltgov_cpu *wgc;
+	struct waltgov_policy *wgp;
+	struct rq *rq;
+
+	if (cpu < 0 || cpu >= nr_cpu_ids)
+		return;
+	wgc = per_cpu_ptr(&waltgov_cpu, cpu);
+	wgp = smp_load_acquire(&wgc->wg_policy);
+	if (!wgp)
+		return;
+	if ((s64)(smp_load_acquire(&wgc->walt_load.ws) - smp_load_acquire(&wgp->last_ws)) < 0)
+		return;
+	rq = cpu_rq(cpu);
+	if (rq == this_rq()) {
+		waltgov_run_callback(rq, flags);
+		return;
+	}
+	if (!raw_spin_trylock(&rq->__lock))
+		return;
+	waltgov_run_callback(rq, flags);
+	raw_spin_unlock(&rq->__lock);
+}
+EXPORT_SYMBOL_GPL(waltgov_force_update_cpu);
 
 int waltgov_register(void)
 {

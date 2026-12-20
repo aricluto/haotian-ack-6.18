@@ -145,6 +145,7 @@ u64 walt_sched_clock(void)
 		return sched_clock_last;
 	return sched_clock();
 }
+EXPORT_SYMBOL_GPL(walt_sched_clock);
 
 bool trailblazer_on_prime(void);
 int other_sync_pct(unsigned long util_other);
@@ -578,7 +579,7 @@ static bool is_ed_task_present(struct rq *rq, u64 wallclock, struct task_struct 
 	return false;
 }
 
-static void walt_update_task_ravg(struct task_struct *p, struct rq *rq, int event,
+void walt_update_task_ravg(struct task_struct *p, struct rq *rq, int event,
 						u64 wallclock, u64 irqtime);
 /*
  * Return total number of tasks "eligible" to run on higher capacity cpus
@@ -1774,6 +1775,24 @@ static inline u64 scale_exec_time(u64 delta, struct rq *rq, struct walt_task_str
 	return delta;
 }
 
+u64 get_scale_exec_time(u64 delta, int cpu, void *wts)
+{
+	return scale_exec_time(delta, cpu_rq(cpu), (struct walt_task_struct *)wts);
+}
+EXPORT_SYMBOL_GPL(get_scale_exec_time);
+
+bool walt_is_new_task(struct task_struct *p)
+{
+	return is_new_task(p);
+}
+EXPORT_SYMBOL_GPL(walt_is_new_task);
+
+int walt_cpu_is_waiting_on_io(struct rq *rq)
+{
+	return cpu_is_waiting_on_io(rq);
+}
+EXPORT_SYMBOL_GPL(walt_cpu_is_waiting_on_io);
+
 /* Convert busy time to frequency equivalent
  * Assumes load is scaled to 1024
  */
@@ -2795,7 +2814,7 @@ out:
 }
 
 /* Reflect task activity on its demand and cpu's busy time statistics */
-static void walt_update_task_ravg(struct task_struct *p, struct rq *rq, int event,
+void walt_update_task_ravg(struct task_struct *p, struct rq *rq, int event,
 						u64 wallclock, u64 irqtime)
 {
 	u64 old_window_start;
@@ -2860,6 +2879,7 @@ done:
 			waltgov_run_callback(rq, WALT_CPUFREQ_PIPELINE_BUSY_BIT);
 	}
 }
+EXPORT_SYMBOL_GPL(walt_update_task_ravg);
 
 static inline void __sched_fork_init(struct task_struct *p)
 {
@@ -3014,6 +3034,7 @@ struct walt_sched_cluster *sched_cluster[WALT_NR_CPUS];
 __read_mostly int num_sched_clusters;
 
 struct list_head cluster_head;
+EXPORT_SYMBOL_GPL(cluster_head);
 
 static struct walt_sched_cluster init_cluster = {
 	.list			= LIST_HEAD_INIT(init_cluster.list),
