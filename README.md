@@ -47,66 +47,57 @@ Xiaomi 15 Pro (`haotian` / SM8750) — Android Common Kernel **6.18.39** bring-u
 
 ## Build Guide
 
-### 1. Workspace Layout & Prerequisites
+> The scripts in `meta` currently contain default paths from the original dev environment — adjust `ROOT` / `CLANG_BIN` / stock-backup paths (or pass the CLI flags shown below) to match your machine.
 
-Clone the three branches into a single root directory (scripts default to `ROOT=/home/aric/h17/gki-7.3`):
+### 1. Workspace & Prerequisites
 
 ```bash
-mkdir -p /home/aric/h17/gki-7.3 && cd /home/aric/h17/gki-7.3
+mkdir -p <workspace> && cd <workspace>
 git clone -b meta https://github.com/aricluto/haotian-ack-6.18.git .
 git clone -b kernel-6.18 https://github.com/aricluto/haotian-ack-6.18.git kernel-6.18
 git clone -b sm8750-modules https://github.com/aricluto/haotian-ack-6.18.git sm8750-modules
 ```
 
-Required tools and inputs:
-- **Toolchain**: Android Clang/LLVM (default in `build-oot-618.sh`: `/home/aric/h17/neoteric/prebuilts/clang/host/linux-x86/clang-r596125/bin`; optional `ccache`).
-- **Packing tools**: `unpack_bootimg`, `mkbootimg`, `avbtool`, `mkfs.erofs`, `lz4`, `cpio`, `python3`.
-- **Stock reference inputs**:
-  - Golden `modules.load` lists from stock `6.6.163` (`device/xiaomi/haotian-kernel`).
-  - Original stock `boot_a.img` and `vendor_boot_a.img` backups (used as header/DTB/bootconfig/non-module ramdisk skeletons by `pack-images-618.py`).
+You will need:
+- **Toolchain**: Android Clang/LLVM toolchain (`clang`, `lld`, `llvm-strip`; optional `ccache`).
+- **Host tools**: `python3`, `unpack_bootimg`, `mkbootimg`, `avbtool`, `mkfs.erofs`, `lz4`, `cpio`.
+- **Stock inputs from your device / matching firmware**:
+  - Stock 6.6 `modules.load` lists (`vendor_ramdisk`, `system_dlkm`, `vendor_dlkm`) as the `--golden` reference.
+  - Stock `boot_a.img` and `vendor_boot_a.img` backups (used as header, DTB, bootconfig, and non-module ramdisk skeletons).
 
-### 2. Core GKI 6.18 Kernel & In-Tree Modules
+### 2. Build Core Kernel & In-Tree Modules
 
-Commit any kernel/OOT changes first so `vermagic` has no `-dirty` suffix.
+Commit changes first so `vermagic` stays clean (no `-dirty` suffix):
 
 ```bash
-export PATH=/home/aric/h17/neoteric/prebuilts/clang/host/linux-x86/clang-r596125/bin:$PATH
+export PATH=<clang-bin>:$PATH
 make -C kernel-6.18 O=../out-gki-bringup-618 \
   ARCH=arm64 LLVM=1 LLVM_IAS=1 -j$(nproc) Image modules
 ```
 
-(Uses the preconfigured `out-gki-bringup-618/.config`; keep `.config.gki-defconfig-base` alongside it for `gen-modules-load-618.py`.)
+Keep both `.config` and `.config.gki-defconfig-base` in `out-gki-bringup-618/` for the module staging step.
 
-### 3. Out-of-Tree Modules (incl. `sched-walt`, `msm_video`, `rmnet_shs`, `mitee_dlkm`)
-
-Build all OOT subsystems in dependency order (stages `.ko` + `Module.symvers` under `out-oot-618/`):
+### 3. Build Out-of-Tree Modules
 
 ```bash
+# Build all OOT subsystems in dependency order (stages into out-oot-618/)
 bash scripts/build-oot-618.sh
-```
 
-Or rebuild specific targets (`audio_core` must precede `bt`; `rmnet_mem` and `dataipa` must precede `rmnet_core`):
-
-```bash
+# Or rebuild selected keys (order matters: audio_core before bt; rmnet_mem/dataipa before rmnet_core)
 bash scripts/build-oot-618.sh walt video rmnet_mem dataipa rmnet_core
 ```
-
-> Available keys: `ashmem`, `sync_fence`, `hw_fence`, `msm_ext_display`, `mmrm`, `synx`, `securemsm`, `spu`, `mitee_recon`, `walt`, `stm_nfc`, `stm_st54se`, `bt`, `touch`, `display`, `camera`, `eva`, `video`, `audio_core`, `dsp`, `graphics`, `mhi`, `smem_mailbox`, `wlan_platform`, `rmnet_mem`, `rmnet_core`, `dataipa`, `wlan`.
 
 ### 4. Generate Module Staging & Dependency Tables
 
 ```bash
-python3 scripts/gen-modules-load-618.py \
-  --golden /home/aric/haotian-backup/tree-2026-12-19/device/xiaomi/haotian-kernel
+python3 scripts/gen-modules-load-618.py --golden <stock-golden-modules-dir>
 ```
 
-Verifies topological ordering (`0` cycles), no missing `.ko`, and matching `vermagic` across `vendor_ramdisk`, `system_dlkm`, and `vendor_dlkm`.
+Checks for dependency cycles, missing `.ko` files, and `vermagic` mismatches across `vendor_ramdisk`, `system_dlkm`, and `vendor_dlkm`.
 
-### 5. Optional: KernelSU (`init_boot-ksu-auto.img`)
+### 5. Optional: Root (`kernelsu.ko`)
 
-Build `kernelsu.ko` (BakaSU `CONFIG_KSU=m CONFIG_KSU_TRACEPOINT_HOOK=y`) from a clean source copy against `out-gki-bringup-618` (using `KBUILD_MODPOST_WARN=1` and `MODULE_IMPORT_NS("ANDROID_GKI_VFS_internal_I_am_really_a_filesystem_and_am_NOT_a_driver")`), strip debug symbols with `llvm-strip -d`, verify `__versions` CRC match against `out-gki-bringup-618/Module.symvers`, and repack `init_boot-ksu-auto.img`.
-
-> Note: `scripts/prelink-kernelsu-618.py` and `scripts/inject-kernelsu-618.py` are legacy helpers for `vendor_ramdisk` injection; current builds load `kernelsu.ko` via `init_boot-ksu-auto.img`.
+Build your KernelSU fork (`CONFIG_KSU=m`, `CONFIG_KSU_TRACEPOINT_HOOK=y`) out-of-tree against `out-gki-bringup-618`, strip debug info (`llvm-strip -d`), verify `__versions` CRCs match `out-gki-bringup-618/Module.symvers`, and pack it into `init_boot-ksu-auto.img`.
 
 ### 6. Pack & Verify Images
 
@@ -114,7 +105,7 @@ Build `kernelsu.ko` (BakaSU `CONFIG_KSU=m CONFIG_KSU_TRACEPOINT_HOOK=y`) from a 
 python3 scripts/pack-images-618.py --verify
 ```
 
-Outputs under `out-images-618/`: `boot.img`, `vendor_boot.img`, `system_dlkm.img`, `vendor_dlkm.img` (plus `init_boot-ksu-auto.img` when using KernelSU). `--verify` runs a full offline round-trip check (unpack, SHA256, AVB footer, cpio contents, `modules.load`, erofs, and SELinux xattrs).
+Outputs `boot.img`, `vendor_boot.img`, `system_dlkm.img`, and `vendor_dlkm.img` under `out-images-618/`. `--verify` performs an offline round-trip check (unpack, SHA256, AVB footer, cpio contents, `modules.load`, erofs, and SELinux xattrs).
 
 ## Flashing Notes
 
