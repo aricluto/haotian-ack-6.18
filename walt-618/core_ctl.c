@@ -1213,6 +1213,19 @@ static void wake_up_core_ctl_thread(void)
 	wake_up_process(core_ctl_thread);
 }
 
+void core_ctl_update(void)
+{
+	int i;
+
+	if (!initialized || !num_clusters)
+		return;
+
+	for (i = 0; i < num_clusters; i++) {
+		if (eval_need(&cluster_state[i]))
+			wake_up_core_ctl_thread();
+	}
+}
+
 static inline int set_cluster_boost(struct cluster_data *cluster, bool boost,
 				    bool *boost_state_changed)
 {
@@ -1939,6 +1952,7 @@ int core_ctl_init(void)
 	}
 
 	initialized = true;
+	register_plat_func(11, core_ctl_update);
 
 	return 0;
 }

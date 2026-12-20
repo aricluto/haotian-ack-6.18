@@ -2853,6 +2853,29 @@ void walt_update_task_ravg(struct task_struct *p, struct rq *rq, int event,
 	update_cpu_busy_time(p, rq, event, wallclock, irqtime);
 	update_task_pred_demand(rq, p, event);
 	update_busy_bitmap(p, rq, event, wallclock);
+
+	{
+		unsigned int fstat = 0;
+		u64 pkg_load = 0;
+
+		if (p == rq->curr)
+			fstat |= 4;
+		if (account_busy_for_cpu_time(rq, p, irqtime, event))
+			fstat |= 2;
+		if (atomic_read(&rq->nr_iowait))
+			fstat |= 8;
+		plat_update_frame_load(p, rq, fstat, wallclock, irqtime, event);
+
+		if (wallclock >= wts->mark_start) {
+			pkg_load = (wrq->task_exec_scale *
+				    (wallclock - wts->mark_start)) >> 10;
+			if (wts->boost && wts->grp && wts->grp->skip_min)
+				pkg_load = ((u64)(wts->boost + 1024) *
+					    pkg_load) >> 10;
+		}
+		plat_update_pkg_load(p, cpu_of(rq), 1, wallclock, pkg_load);
+	}
+
 	if (event == PUT_PREV_TASK && READ_ONCE(p->__state))
 		wts->iowaited = p->in_iowait;
 
@@ -3759,6 +3782,15 @@ done:
 	return rc;
 }
 
+static int plat_sched_set_group_id_wrap(struct task_struct *p,
+					 unsigned int group_id)
+{
+	if (group_id == DEFAULT_CGROUP_COLOC_ID)
+		return -EINVAL;
+
+	return __sched_set_group_id(p, group_id);
+}
+
 int sched_set_group_id(struct task_struct *p, unsigned int group_id)
 {
 	/* DEFAULT_CGROUP_COLOC_ID is a reserved id */
@@ -4253,8 +4285,10 @@ static inline void __walt_irq_work_locked(bool is_migration, bool is_asym_migrat
 							WALT_CPUFREQ_CONTINUE_BIT);
 			i++;
 
-			if (!is_migration)
+			if (!is_migration) {
+				plat_flt_enable();
 				walt_update_irqload(rq);
+			}
 		}
 	}
 
@@ -4270,15 +4304,20 @@ static inline void __walt_irq_work_locked(bool is_migration, bool is_asym_migrat
 	 * not rolled over properly as mark_start > window_start.
 	 */
 	if (!is_migration) {
+		u32 old_ravg_window;
+
+		trigger_mist_load_tracking(NULL);
 		spin_lock_irqsave(&sched_ravg_window_lock, flags);
 		wrq = &per_cpu(walt_rq, cpu_of(this_rq()));
 		if ((sched_ravg_window != new_sched_ravg_window) &&
 		    (wc < wrq->window_start + new_sched_ravg_window)) {
+			old_ravg_window = sched_ravg_window;
 			sched_ravg_window_change_time = walt_sched_clock();
 			trace_sched_ravg_window_change(sched_ravg_window,
 					new_sched_ravg_window,
 					sched_ravg_window_change_time);
 			sched_ravg_window = new_sched_ravg_window;
+			plat_game_get_ravg_window(old_ravg_window);
 			walt_tunables_fixup();
 		}
 		spin_unlock_irqrestore(&sched_ravg_window_lock, flags);
@@ -5059,8 +5098,9 @@ static void android_rvh_update_misfit_status(void *unused, struct task_struct *p
 	else
 		rq->misfit_task_load = task_util(p);
 
-	if (wts->prev_on_rq != 1)
-		return;
+	if (is_vip_task(p) &&
+	    !os_cpu_is_task_prefer_cpu(p, task_cpu(p)))
+		rq->misfit_task_load = task_util(p);
 
 	misfit = rq->misfit_task_load;
 
@@ -5305,6 +5345,8 @@ static void android_vh_scheduler_tick(void *unused, struct rq *rq)
 			waltgov_run_callback(rq, WALT_CPUFREQ_SMART_FREQ_BIT);
 		}
 	}
+
+	plat_mi_force_update_freq(0x200000);
 }
 
 static void android_rvh_schedule(void *unused, struct task_struct *prev,
@@ -5319,7 +5361,6 @@ static void android_rvh_schedule(void *unused, struct task_struct *prev,
 
 	wallclock = walt_rq_clock(rq);
 	vip_sched_schedule(prev, next, rq);
-	plat_mi_game_schedule(prev, next, rq);
 
 	/*
 	 * reset mvp arrival time as we are switching to non-CFS task
@@ -5337,6 +5378,9 @@ static void android_rvh_schedule(void *unused, struct task_struct *prev,
 	} else {
 		walt_update_task_ravg(prev, rq, TASK_UPDATE, wallclock, 0);
 	}
+
+	mi_dflt_schedule_hook();
+	plat_mi_game_schedule(prev, next, rq);
 }
 
 static void android_rvh_sched_fork_init(void *unused, struct task_struct *p)
@@ -5717,6 +5761,48 @@ static void android_vh_update_topology_flags_workfn(void *unused, void *unused2)
 	schedule_work(&walt_init_work);
 }
 
+static unsigned long walt_task_util_wrap(struct task_struct *p)
+{
+	return task_util(p);
+}
+
+static bool walt_cpu_halted_func(int cpu)
+{
+	return cpu_halted(cpu);
+}
+
+static struct cpumask *walt_get_cpu_halt_mask(void)
+{
+	return cpu_halt_mask;
+}
+
+static unsigned long walt_capacity_orig_of(int cpu)
+{
+	return walt_get_capacity_orig_of(cpu);
+}
+
+static bool walt_is_max_possible_cluster_cpu(int cpu)
+{
+	return is_max_possible_cluster_cpu(cpu);
+}
+
+static int walt_find_idle_cpu_in_freq_domain(int cpu)
+{
+	struct walt_rq *wrq;
+	int ret;
+
+	if (cpu < 0 || cpu >= nr_cpu_ids)
+		return -1;
+
+	wrq = &per_cpu(walt_rq, cpu);
+	for_each_cpu(ret, &wrq->freq_domain_cpumask) {
+		if (available_idle_cpu(ret))
+			return ret;
+	}
+
+	return -1;
+}
+
 #define WALT_VENDOR_DATA_SIZE_TEST(wstruct, kstruct)		\
 	BUILD_BUG_ON(sizeof(wstruct) > (sizeof(u64) *		\
 		ARRAY_SIZE(((kstruct *)0)->android_vendor_data1)))
@@ -5726,6 +5812,16 @@ static int walt_module_init(void)
 	/* compile time checks for vendor data size */
 	WALT_VENDOR_DATA_SIZE_TEST(struct walt_task_struct, struct task_struct);
 	WALT_VENDOR_DATA_SIZE_TEST(struct walt_task_group, struct task_group);
+
+	register_plat_func(1, plat_sched_set_group_id_wrap);
+	register_plat_func(2, sched_get_group_id);
+	register_plat_func(3, walt_task_util_wrap);
+	register_plat_func(4, walt_cpu_halted_func);
+	register_plat_func(5, walt_get_cpu_halt_mask);
+	register_plat_func(6, walt_capacity_orig_of);
+	register_plat_func(7, walt_is_max_possible_cluster_cpu);
+	register_plat_func(8, walt_find_idle_cpu_in_freq_domain);
+	register_plat_func(12, lookup_related_thread_group);
 
 	register_trace_android_vh_update_topology_flags_workfn(
 			android_vh_update_topology_flags_workfn, NULL);

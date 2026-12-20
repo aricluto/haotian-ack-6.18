@@ -491,6 +491,17 @@ static unsigned int get_next_freq(struct waltgov_policy *wg_policy,
 			(wrq->uclamp_limit[UCLAMP_MAX] != SCHED_CAPACITY_SCALE)))
 		wg_driv_cpu->reasons |= CPUFREQ_REASON_UCLAMP_BIT;
 
+	{
+		unsigned long mi_freq = freq;
+
+		plat_mi_set_next_freq(NULL, util, policy->cpuinfo.max_freq, max,
+				&mi_freq, policy, &wg_policy->need_freq_update,
+				get_adaptive_low_freq(wg_policy),
+				get_adaptive_high_freq(wg_policy),
+				wg_driv_cpu->reasons);
+		freq = (unsigned int)mi_freq;
+	}
+
 	if (wg_policy->cached_raw_freq && freq == wg_policy->cached_raw_freq &&
 		!wg_policy->need_freq_update) {
 		final_freq = 0;
