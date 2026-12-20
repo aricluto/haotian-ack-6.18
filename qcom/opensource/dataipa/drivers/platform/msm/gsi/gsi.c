@@ -524,7 +524,8 @@ static void gsi_handle_glob_err(uint32_t err)
 				GSI_ASSERT();
 			}
 			chan_notify.evt_id = GSI_CHAN_OUT_OF_RESOURCES_ERR;
-			complete(&ch->compl);
+			if (ch->props.err_cb)
+				complete(&ch->compl);
 		} else if (log->code == GSI_UNSUPPORTED_INTER_EE_OP_ERR) {
 			chan_notify.evt_id =
 				GSI_CHAN_UNSUPPORTED_INTER_EE_OP_ERR;
@@ -572,7 +573,8 @@ static void gsi_handle_glob_err(uint32_t err)
 				GSI_ASSERT();
 			}
 			evt_notify.evt_id = GSI_EVT_OUT_OF_RESOURCES_ERR;
-			complete(&ev->compl);
+			if (ev->props.err_cb)
+				complete(&ev->compl);
 		} else if (log->code == GSI_UNSUPPORTED_INTER_EE_OP_ERR) {
 			evt_notify.evt_id = GSI_EVT_UNSUPPORTED_INTER_EE_OP_ERR;
 		} else if (log->code == GSI_EVT_RING_EMPTY_ERR) {
