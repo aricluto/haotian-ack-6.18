@@ -199,8 +199,14 @@ static inline bool selinux_policycap_userspace_initial_context(void)
 
 static inline bool selinux_policycap_netlink_xperm(void)
 {
-	return READ_ONCE(
-		selinux_state.policycap[POLICYDB_CAP_NETLINK_XPERM]);
+	/*
+	 * haotian OS4.0.4.0 ships plat_sepolicy with (policycap netlink_xperm)
+	 * alongside a 6.6-era vendor_sepolicy.cil that has zero allowx nlmsg
+	 * rules (granting traditional nlmsg_write/nlmsg_readpriv instead).
+	 * Disable netlink_xperm here so both nlmsgtab.c and hooks.c match
+	 * stock 6.6 and vendor_nicmd can create rmnet_data* interfaces.
+	 */
+	return false;
 }
 
 static inline bool selinux_policycap_functionfs_seclabel(void)
