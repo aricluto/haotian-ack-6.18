@@ -160,8 +160,9 @@ static inline void pipeline_set_unisolation(bool set, int flag)
 		unisolation_state = false;
 
 		if (sysctl_single_thread_pipeline) {
-			core_ctl_set_cluster_boost(
-				cpu_cluster(cpumask_last(&cpus_for_pipeline))->id, false);
+			if (!cpumask_empty(&cpus_for_pipeline))
+				core_ctl_set_cluster_boost(
+					cpu_cluster(cpumask_last(&cpus_for_pipeline))->id, false);
 		} else {
 			for_each_sched_cluster(cluster) {
 				if (cpumask_intersects(&cpus_for_pipeline, &cluster->cpus) ||
@@ -173,8 +174,9 @@ static inline void pipeline_set_unisolation(bool set, int flag)
 		unisolation_state = true;
 
 		if (sysctl_single_thread_pipeline) {
-			core_ctl_set_cluster_boost(
-				cpu_cluster(cpumask_last(&cpus_for_pipeline))->id, true);
+			if (!cpumask_empty(&cpus_for_pipeline))
+				core_ctl_set_cluster_boost(
+					cpu_cluster(cpumask_last(&cpus_for_pipeline))->id, true);
 		} else {
 			for_each_sched_cluster(cluster) {
 				if (cpumask_intersects(&cpus_for_pipeline, &cluster->cpus) ||
@@ -520,7 +522,8 @@ bool find_heaviest_topapp(u64 window_start)
 	}
 
 	if (heavy_wts[MAX_NR_PIPELINE - 1] ||
-	    (heavy_wts[0] && is_max_possible_cluster_cpu(cpumask_last(&cpus_for_pipeline))))
+	    (heavy_wts[0] && !cpumask_empty(&cpus_for_pipeline) &&
+	     is_max_possible_cluster_cpu(cpumask_last(&cpus_for_pipeline))))
 		pipeline_set_unisolation(true, AUTO_PIPELINE);
 	else
 		pipeline_set_unisolation(false, AUTO_PIPELINE);
@@ -726,7 +729,8 @@ void rearrange_heavy(u64 window_start, bool force)
 		find_prime_and_max_tasks(heavy_wts, &prime_wts, &other_wts);
 
 		/* special handling for case where prime is part of cpus_for_pipeline */
-		if (is_max_possible_cluster_cpu(cpumask_last(&cpus_for_pipeline))) {
+		if (!cpumask_empty(&cpus_for_pipeline) &&
+		    is_max_possible_cluster_cpu(cpumask_last(&cpus_for_pipeline))) {
 			if (!is_prime_worthy(prime_wts) && is_prime_worthy(other_wts))
 				swap_pipeline_with_prime_locked(prime_wts, other_wts);
 
@@ -1025,7 +1029,8 @@ void walt_configure_single_thread_pipeline(unsigned int val)
 	 * only unisolate if we are enabling ST pipeline otherwise
 	 * let AUTOPIPELINE flow to decide the core control.
 	 */
-	if (val && (heavy_wts[0] && is_max_possible_cluster_cpu(cpumask_last(&cpus_for_pipeline))))
+	if (val && heavy_wts[0] && !cpumask_empty(&cpus_for_pipeline) &&
+	    is_max_possible_cluster_cpu(cpumask_last(&cpus_for_pipeline)))
 		pipeline_set_unisolation(true, AUTO_PIPELINE);
 
 

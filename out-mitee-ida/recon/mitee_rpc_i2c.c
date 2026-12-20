@@ -88,6 +88,7 @@ u32 mitee_rpc_i2c(struct mitee_tee *tee, struct optee_msg_arg *arg)
 		u64 total_size, rel_off;
 
 		if (!shm->pages || !shm->num_pages ||
+		    shm->num_pages > UINT_MAX ||
 		    shm->num_pages > (SIZE_MAX >> PAGE_SHIFT)) {
 			ret = MITEE_TEE_ERR_BAD_PARAMETERS;
 			goto put_adapter;
@@ -109,6 +110,11 @@ u32 mitee_rpc_i2c(struct mitee_tee *tee, struct optee_msg_arg *arg)
 		}
 		va = (void *)((u8 *)vmap_base + rel_off);
 	} else {
+		if (params[2].u.memref.shm_offs > shm->size ||
+		    msg.len > shm->size - params[2].u.memref.shm_offs) {
+			ret = MITEE_TEE_ERR_BAD_PARAMETERS;
+			goto put_adapter;
+		}
 		va = tee_shm_get_va(shm, params[2].u.memref.shm_offs);
 		if (IS_ERR(va)) {
 			ret = MITEE_TEE_ERR_BAD_PARAMETERS;

@@ -35,6 +35,8 @@ u64 walt_get_ncc_gclk_cycle_counter(int cpu, u64 wc)
 	u64 val;
 
 	index = topology_cluster_id(cpu);
+	if (index < 0 || index >= MAX_CLUSTERS)
+		return 0;
 
 	data = &ncc_data[index];
 
@@ -75,6 +77,8 @@ static int walt_gclk_cycle_counter_driver_probe(struct platform_device *pdev)
 
 	for_each_sched_cluster(cluster) {
 		index = topology_cluster_id(cpumask_first(&cluster->cpus));
+		if (index < 0 || index >= MAX_CLUSTERS)
+			return -EINVAL;
 		res = platform_get_resource(pdev, IORESOURCE_MEM, index);
 		if (!res) {
 			dev_err(dev, "failed to get mem resource %d\n", index);

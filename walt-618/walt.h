@@ -1478,6 +1478,17 @@ extern int stop_walt_lb_active_migration(void *data);
 extern void walt_detach_task(struct task_struct *p, struct rq *src_rq, struct rq *dst_rq);
 extern void walt_attach_task(struct task_struct *p, struct rq *rq);
 
+static inline bool walt_task_is_proxy_pinned(struct rq *rq, struct task_struct *p)
+{
+	if (task_current_donor(rq, p))
+		return true;
+#ifdef CONFIG_SCHED_PROXY_EXEC
+	if (sched_proxy_exec() && READ_ONCE(p->blocked_on.lock))
+		return true;
+#endif
+	return false;
+}
+
 #define MAX_NR_PIPELINE 3
 /* smart freq */
 #define SMART_FREQ_LEGACY_TUPLE_SIZE		3

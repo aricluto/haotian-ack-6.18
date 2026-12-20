@@ -21,15 +21,20 @@ static void android_vh_alter_mutex_list_add(void *unused, struct mutex *lock,
 	if (unlikely(walt_disabled))
 		return;
 
-	if (!lock || !waiter || !list || list_empty(list))
+	if (!lock || !waiter || !list || list != &lock->wait_list ||
+	    list_empty(list) || waiter->ww_ctx)
 		return;
+
+	wts_waiter = (struct walt_task_struct *)
+		(waiter->task ? waiter->task : current)->android_vendor_data1;
 
 	if (!is_mvp(wts_waiter))
 		return;
 
 	list_for_each_entry_safe(pos, n, list, list) {
-		wts = (struct walt_task_struct *)
-			((struct task_struct *)(pos->task)->android_vendor_data1);
+		if (!pos->task)
+			continue;
+		wts = (struct walt_task_struct *)pos->task->android_vendor_data1;
 		if (!is_mvp(wts)) {
 			list_add(&waiter->list, pos->list.prev);
 			*already_on_list = true;

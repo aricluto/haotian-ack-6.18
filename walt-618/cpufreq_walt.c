@@ -215,7 +215,7 @@ static void waltgov_calc_avg_cap(struct waltgov_policy *wg_policy, u64 curr_ws,
 
 			printk_deferred("cpu=%d walt_load->ws=%llu and policy->last_ws=%llu\n",
 					wg_cpu->cpu, wg_cpu->walt_load.ws,
-					wg_policy_internal->last_ws);
+					wg_policy_internal ? wg_policy_internal->last_ws : 0);
 		}
 		printk_deferred("============ WALT CPUFREQ DUMP END  ==============\n");
 		WALT_BUG(WALT_BUG_WALT, NULL,
@@ -971,11 +971,11 @@ static ssize_t zone_max_util_pct_show(struct gov_attr_set *attr_set, char *buf)
 			break;
 
 		for (j = 0; j < ZONE_TUPLE_SIZE; j++) {
-			len += scnprintf(buf + len, PAGE_SIZE, "%d ",
+			len += scnprintf(buf + len, PAGE_SIZE - len, "%d ",
 					tunables->zone_util_pct[i][j]);
 		}
 	}
-	len += scnprintf(buf + len, PAGE_SIZE, "\n");
+	len += scnprintf(buf + len, PAGE_SIZE - len, "\n");
 
 	return len;
 }
@@ -1001,9 +1001,8 @@ static ssize_t zone_max_util_pct_store(struct gov_attr_set *attr_set,
 	int i, j, k;
 	struct walt_sched_cluster *cluster;
 
-	size = strlen(buf) + 1;
 	ex = str;
-	strscpy(str, buf, size);
+	strscpy(str, buf, sizeof(str));
 
 	size = 0;
 	mutex_lock(&target_load_lock);
@@ -1149,6 +1148,8 @@ int cpufreq_walt_set_adaptive_freq(unsigned int cpu,
 		return -EFAULT;
 
 	wg_policy = wg_cpu->wg_policy;
+	if (!wg_policy || !wg_policy->policy || !wg_policy->tunables)
+		return -ENODEV;
 	policy = wg_policy->policy;
 
 	/*
@@ -1198,6 +1199,8 @@ int cpufreq_walt_get_adaptive_freq(unsigned int cpu,
 		return -EFAULT;
 
 	wg_policy = wg_cpu->wg_policy;
+	if (!wg_policy || !wg_policy->tunables)
+		return -ENODEV;
 	if (adaptive_level_1 && adaptive_low_freq && adaptive_high_freq) {
 		*adaptive_level_1 = get_adaptive_level_1(wg_policy);
 		*adaptive_low_freq = get_adaptive_low_freq(wg_policy);
@@ -1229,6 +1232,8 @@ int cpufreq_walt_reset_adaptive_freq(unsigned int cpu)
 		return -EFAULT;
 
 	wg_policy = wg_cpu->wg_policy;
+	if (!wg_policy || !wg_policy->tunables)
+		return -ENODEV;
 	wg_policy->tunables->adaptive_level_1_kernel = 0;
 	wg_policy->tunables->adaptive_low_freq_kernel = 0;
 	wg_policy->tunables->adaptive_high_freq_kernel = 0;

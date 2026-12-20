@@ -374,7 +374,8 @@ static void walt_rt_find_lowest_rq(void *unused, struct task_struct *sched_ctx,
 	struct walt_task_struct *wts;
 	struct cpumask lowest_mask_reduced = { CPU_BITS_NONE };
 
-	(void)exec_ctx;
+	struct task_struct *aff_task = exec_ctx ? exec_ctx : sched_ctx;
+
 	if (unlikely(walt_disabled))
 		return;
 
@@ -384,7 +385,7 @@ static void walt_rt_find_lowest_rq(void *unused, struct task_struct *sched_ctx,
 	if (packing_cpu >= 0) {
 		while (packing_cpu < WALT_NR_CPUS) {
 			if (cpumask_test_cpu(packing_cpu, &wts->reduce_mask) &&
-				cpumask_test_cpu(packing_cpu, sched_ctx->cpus_ptr) &&
+				cpumask_test_cpu(packing_cpu, aff_task->cpus_ptr) &&
 				cpu_active(packing_cpu) &&
 				!cpu_halted(packing_cpu) &&
 				(cpu_rq(packing_cpu)->rt.rt_nr_running <= 2))

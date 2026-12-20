@@ -82,10 +82,15 @@ void attach_tasks_core(struct list_head *tasks, struct rq *rq)
 static struct task_struct *walt_pick_migrate_task(struct rq *rq,
 						      struct rq_flags *rf)
 {
-	struct task_struct *next = pick_task(rq, rf);
+	struct task_struct *next;
 
-	put_prev_task(rq, next);
-	return next;
+	for (;;) {
+		next = pick_task(rq, rf);
+		if (likely(next != RETRY_TASK))
+			return next;
+		if (!(rq->clock_update_flags & RQCF_UPDATED))
+			update_rq_clock(rq);
+	}
 }
 
 static void migrate_tasks(struct rq *dead_rq, struct rq_flags *rf)
@@ -127,6 +132,8 @@ static void migrate_tasks(struct rq *dead_rq, struct rq_flags *rf)
 			break;
 
 		next = walt_pick_migrate_task(rq, rf);
+		if (next == rq->idle)
+			break;
 
 		/*
 		 * Argh ... no iterator for tasks, we need to remove the
@@ -346,7 +353,8 @@ static int halt_cpus(struct cpumask *cpus, enum pause_type type, enum pause_clie
 		cpumask_or(&drain_data.cpus_to_drain, &drain_data.cpus_to_drain, cpus);
 		raw_spin_unlock_irqrestore(&walt_drain_pending_lock, flags);
 
-		wake_up_process(walt_drain_thread);
+		if (walt_drain_thread)
+			wake_up_process(walt_drain_thread);
 	}
 out:
 	trace_halt_cpus(cpus, start_time, 1, ret, client);
@@ -529,6 +537,9 @@ static void android_rvh_get_nohz_timer_target(void *unused, int *cpu, bool *done
 	struct sched_domain *sd;
 	cpumask_t active_unhalted;
 
+	if (unlikely(walt_disabled))
+		return;
+
 	*done = true;
 	cpumask_andnot(&active_unhalted, cpu_active_mask, cpu_halt_mask);
 
@@ -618,6 +629,9 @@ static void android_rvh_set_cpus_allowed_by_task(void *unused,
 	if (p->flags & PF_KTHREAD)
 		return;
 
+	if (*dest_cpu < 0 || *dest_cpu >= nr_cpu_ids)
+		return;
+
 	if (cpu_halted(*dest_cpu) && !p->migration_disabled) {
 		cpumask_t allowed_cpus;
 
@@ -642,6 +656,9 @@ static void android_rvh_rto_next_cpu(void *unused, int rto_cpu, struct cpumask *
 	cpumask_t allowed_cpus;
 
 	if (unlikely(walt_disabled))
+		return;
+
+	if (*cpu < 0 || *cpu >= nr_cpu_ids)
 		return;
 
 	if (cpu_halted(*cpu)) {
@@ -710,6 +727,7 @@ void walt_halt_init(void)
 	walt_drain_thread = kthread_run(try_drain_rqs, &drain_data, "halt_drain_rqs");
 	if (IS_ERR(walt_drain_thread)) {
 		pr_err("Error creating walt drain thread\n");
+		walt_drain_thread = NULL;
 		return;
 	}
 

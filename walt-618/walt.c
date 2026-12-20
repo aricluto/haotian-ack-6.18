@@ -4893,9 +4893,10 @@ static void android_rvh_enqueue_task(void *unused, struct rq *rq,
 
 	if (walt_fair_task(p)) {
 		wts->misfit = !task_fits_max(p, rq->cpu);
-		if (!double_enqueue)
+		if (!double_enqueue) {
 			inc_rq_walt_stats(rq, p);
-		walt_cfs_enqueue_task(rq, p);
+			walt_cfs_enqueue_task(rq, p);
+		}
 	}
 
 	if (!double_enqueue)
@@ -4948,6 +4949,9 @@ static void android_rvh_dequeue_task(void *unused, struct rq *rq,
 		return;
 
 	walt_lockdep_assert_rq(rq, p);
+
+	if (flags & DEQUEUE_DELAYED)
+		return;
 
 	/*
 	 * a task can be enqueued before walt is started, and dequeued after.
@@ -5194,7 +5198,7 @@ static void android_vh_scheduler_tick(void *unused, struct rq *rq)
 	struct walt_sched_cluster *cluster;
 	struct smart_freq_cluster_info *smart_freq_info;
 	u64 last_deactivate_ns;
-	bool inform_governor;
+	bool inform_governor = false;
 
 	if (!tick_sched_clock) {
 		/*
@@ -5349,7 +5353,7 @@ static void rebuild_sd_workfn(struct work_struct *work)
 
 	for_each_possible_cpu(cpu) {
 		cpu_dev = get_cpu_device(cpu);
-		if (cpu_dev->em_pd)
+		if (cpu_dev && cpu_dev->em_pd)
 			continue;
 
 		WARN_ONCE(true, "must wait for perf domains to be created");

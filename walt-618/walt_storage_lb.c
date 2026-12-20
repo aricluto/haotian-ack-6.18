@@ -63,7 +63,7 @@ static bool move_task(int src_cpu, int dst_cpu, cpumask_t *dst_cpu_mask_to_avoid
 	struct rq *dst_rq = cpu_rq(dst_cpu);
 	struct rq *src_rq = cpu_rq(src_cpu);
 	struct walt_rq *src_wrq = &per_cpu(walt_rq, src_cpu);
-	struct task_struct *p, *target_task;
+	struct task_struct *p, *target_task = NULL;
 	int ret, task_visited = 0;
 	bool moved = false;
 	unsigned long flags;
@@ -82,6 +82,9 @@ static bool move_task(int src_cpu, int dst_cpu, cpumask_t *dst_cpu_mask_to_avoid
 			continue;
 
 		if (!cpumask_test_cpu(dst_cpu, p->cpus_ptr))
+			continue;
+
+		if (walt_task_is_proxy_pinned(src_rq, p))
 			continue;
 
 		task_visited++;
@@ -111,10 +114,9 @@ static bool move_task(int src_cpu, int dst_cpu, cpumask_t *dst_cpu_mask_to_avoid
 		src_wrq->push_task = target_task;
 		mark_reserved(dst_cpu);
 		raw_spin_unlock_irqrestore(&src_rq->__lock, flags);
-		stop_one_cpu_nowait(src_cpu,
+		ret = stop_one_cpu_nowait(src_cpu,
 				stop_walt_lb_active_migration,
 				src_rq, &src_rq->active_balance_work);
-		ret = 1;
 		if (!ret) {
 			clear_reserved(dst_cpu);
 			goto out;

@@ -323,8 +323,8 @@ static int sched_pipeline_special_handler(const struct ctl_table *table,
 		ret = -ENOENT;
 		goto unlock;
 	}
-	put_task_struct(pipeline_special_local);
 	set_special_task(pipeline_special_local);
+	put_task_struct(pipeline_special_local);
 unlock:
 	mutex_unlock(&mutex);
 	return ret;

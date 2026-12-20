@@ -98,6 +98,9 @@ static int walt_cpufreq_cycle_cntr_driver_probe(struct platform_device *pdev)
 		if (ret)
 			return ret;
 
+		of_node_put(args.np);
+		if (args.args_count < 1 || cluster->id >= MAX_CLUSTERS)
+			return -EINVAL;
 		index = args.args[0];
 
 		res = platform_get_resource(pdev, IORESOURCE_MEM, index);

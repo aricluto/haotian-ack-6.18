@@ -86,6 +86,8 @@ void tracectr_notifier(void *ignore, bool preempt,
 	per_cpu(old_pid, cpu) = current_pid;
 }
 
+static bool tracectr_registered;
+
 static void register_sched_switch_ctrs(void)
 {
 	int cpu, rc;
@@ -95,14 +97,19 @@ static void register_sched_switch_ctrs(void)
 
 	rc = cpuhp_setup_state_nocalls(USE_CPUHP_STATE, "tracectr_cpu_hotplug",
 				tracectr_cpu_hotplug_coming_up,	NULL);
-	if (rc >= 0)
+	if (rc >= 0) {
 		register_trace_sched_switch(tracectr_notifier, NULL);
+		tracectr_registered = true;
+	}
 }
 
 static void unregister_sched_switch_ctrs(void)
 {
+	if (!tracectr_registered)
+		return;
 	unregister_trace_sched_switch(tracectr_notifier, NULL);
 	cpuhp_remove_state_nocalls(USE_CPUHP_STATE);
+	tracectr_registered = false;
 }
 
 const struct cpumask *sched_trace_rd_span(struct root_domain *rd)

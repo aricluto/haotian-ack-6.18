@@ -59,6 +59,7 @@ int stop_walt_lb_active_migration(void *data)
 
 	if (task_on_rq_queued(push_task) &&
 			READ_ONCE(push_task->__state) == TASK_RUNNING &&
+			!walt_task_is_proxy_pinned(busiest_rq, push_task) &&
 			task_cpu(push_task) == busiest_cpu &&
 			cpu_active(target_cpu) &&
 			cpumask_test_cpu(target_cpu, push_task->cpus_ptr)) {
@@ -320,7 +321,11 @@ static int walt_lb_pull_tasks(int dst_cpu, int src_cpu, struct task_struct **pul
 		if (!cpumask_test_cpu(dst_cpu, p->cpus_ptr))
 			continue;
 
-		if (task_on_cpu(src_rq, p))
+		wts = (struct walt_task_struct *) p->android_vendor_data1;
+		if (wts->pipeline_cpu != -1)
+			continue;
+
+		if (task_on_cpu(src_rq, p) || walt_task_is_proxy_pinned(src_rq, p))
 			continue;
 
 		if (!_walt_can_migrate_task(p, dst_cpu, to_lower, to_higher,
@@ -353,7 +358,11 @@ static int walt_lb_pull_tasks(int dst_cpu, int src_cpu, struct task_struct **pul
 		if (!cpumask_test_cpu(dst_cpu, p->cpus_ptr))
 			continue;
 
-		if (task_on_cpu(src_rq, p))
+		wts = (struct walt_task_struct *) p->android_vendor_data1;
+		if (wts->pipeline_cpu != -1)
+			continue;
+
+		if (task_on_cpu(src_rq, p) || walt_task_is_proxy_pinned(src_rq, p))
 			continue;
 
 		if (!_walt_can_migrate_task(p, dst_cpu, to_lower, to_higher,
@@ -382,7 +391,11 @@ static int walt_lb_pull_tasks(int dst_cpu, int src_cpu, struct task_struct **pul
 
 	list_for_each_entry_reverse(p, &src_rq->cfs_tasks, se.group_node) {
 
-		if (pipeline_in_progress() && walt_pipeline_low_latency_task(p))
+		wts = (struct walt_task_struct *) p->android_vendor_data1;
+		if (wts->pipeline_cpu != -1)
+			continue;
+
+		if (walt_task_is_proxy_pinned(src_rq, p))
 			continue;
 
 		if (task_on_cpu(src_rq, p)) {
@@ -406,10 +419,9 @@ static int walt_lb_pull_tasks(int dst_cpu, int src_cpu, struct task_struct **pul
 				 */
 				wts = (struct walt_task_struct *) p->android_vendor_data1;
 				trace_walt_active_load_balance(p, src_cpu, dst_cpu, wts);
-				stop_one_cpu_nowait(src_cpu,
+				success = stop_one_cpu_nowait(src_cpu,
 						stop_walt_lb_active_migration,
 						src_rq, &src_rq->active_balance_work);
-				success = true;
 				if (!success)
 					clear_reserved(dst_cpu);
 
@@ -669,6 +681,9 @@ static int walt_lb_find_busiest_cpu(int dst_cpu, const cpumask_t *src_mask, int 
 	int fsrc_cpu = cpumask_first(src_mask);
 	int busiest_cpu;
 
+	if (cpumask_empty(src_mask))
+		return -1;
+
 	if (check_for_higher_capacity(dst_cpu, fsrc_cpu))
 		busiest_cpu = walt_lb_find_busiest_from_lower_cap_cpu(dst_cpu,
 								src_mask, has_misfit, is_newidle);
@@ -810,6 +825,9 @@ static bool walt_balance_rt(struct rq *this_rq)
 		goto unlock;
 
 	if (!cpumask_test_cpu(this_cpu, p->cpus_ptr))
+		goto unlock;
+
+	if (task_on_cpu(src_rq, p) || walt_task_is_proxy_pinned(src_rq, p))
 		goto unlock;
 
 	wts = (struct walt_task_struct *) p->android_vendor_data1;
@@ -1131,7 +1149,7 @@ static void walt_sched_newidle_balance(void *unused, struct rq *this_rq,
 		return;
 
 	if (this_rq->ttwu_pending)
-		done = 0;
+		*done = 0;
 	else
 		walt_newidle_balance(this_rq, rf, pulled_task, done, false);
 }

@@ -1138,15 +1138,17 @@ walt_select_task_rq_fair(void *unused, struct task_struct *p, int prev_cpu,
 static void binder_set_priority_hook(void *data,
 				struct binder_transaction *bndrtrans, struct task_struct *task)
 {
-	struct walt_task_struct *wts = (struct walt_task_struct *) task->android_vendor_data1;
+	struct walt_task_struct *wts;
 
-	if (unlikely(walt_disabled))
+	if (unlikely(walt_disabled) || !task)
 		return;
+
+	wts = (struct walt_task_struct *) task->android_vendor_data1;
 
 	if (current == task)
 		return;
 
-	if (task && ((task_in_related_thread_group(current) &&
+	if (((task_in_related_thread_group(current) &&
 			task->group_leader->prio < MAX_RT_PRIO) ||
 			(walt_get_mvp_task_prio(current) == WALT_LL_MVP) ||
 			(current->group_leader->prio < MAX_RT_PRIO &&
@@ -1346,6 +1348,9 @@ void walt_cfs_enqueue_task(struct rq *rq, struct task_struct *p)
 	if (wts->total_exec > walt_cfs_mvp_task_limit(p))
 		return;
 
+	if (!list_empty(&wts->mvp_list) && wts->mvp_list.next)
+		return;
+
 	wts->mvp_prio = mvp_prio;
 	walt_cfs_insert_mvp_task(wrq, wts, task_on_cpu(rq, p));
 
@@ -1380,7 +1385,8 @@ void walt_cfs_dequeue_task(struct rq *rq, struct task_struct *p)
 void walt_cfs_tick(struct rq *rq)
 {
 	struct walt_rq *wrq = &per_cpu(walt_rq, cpu_of(rq));
-	struct walt_task_struct *wts = (struct walt_task_struct *) rq->curr->android_vendor_data1;
+	struct task_struct *donor = rq->donor ? rq->donor : rq->curr;
+	struct walt_task_struct *wts = (struct walt_task_struct *) donor->android_vendor_data1;
 	bool skip_mvp;
 
 	if (unlikely(walt_disabled))
@@ -1393,7 +1399,7 @@ void walt_cfs_tick(struct rq *rq)
 
 	/* Reschedule if RQ's skip_mvp state changes */
 	skip_mvp = wrq->skip_mvp;
-	walt_cfs_account_mvp_runtime(rq, rq->curr);
+	walt_cfs_account_mvp_runtime(rq, donor);
 	/*
 	 * If the current is not MVP means, we have to re-schedule to
 	 * see if we can run any other task including MVP tasks.
@@ -1416,8 +1422,8 @@ static void walt_cfs_check_preempt_wakeup(void *unused, struct rq *rq, struct ta
 {
 	struct walt_rq *wrq = &per_cpu(walt_rq, cpu_of(rq));
 	struct walt_task_struct *wts_p = (struct walt_task_struct *) p->android_vendor_data1;
-	struct task_struct *c = rq->curr;
-	struct walt_task_struct *wts_c = (struct walt_task_struct *) rq->curr->android_vendor_data1;
+	struct task_struct *c = rq->donor ? rq->donor : rq->curr;
+	struct walt_task_struct *wts_c = (struct walt_task_struct *) c->android_vendor_data1;
 	bool resched = false, skip_mvp;
 	bool p_is_mvp, curr_is_mvp;
 
@@ -1506,6 +1512,18 @@ static void walt_cfs_replace_next_task_fair(void *unused, struct rq *rq, struct 
 	/* Return the first task from MVP queue */
 	wts = list_first_entry(&wrq->mvp_tasks, struct walt_task_struct, mvp_list);
 	mvp = wts_to_ts(wts);
+
+	/*
+	 * Under 6.18 EEVDF / proxy-exec, skip MVP replacement when the core
+	 * scheduler found no runnable task, or when the MVP entry is delayed,
+	 * non-fair, off-rq, or blocked on a lock.
+	 */
+	if (!*p || !walt_fair_task(mvp) || !mvp->on_rq ||
+	    mvp->on_rq == TASK_ON_RQ_MIGRATING ||
+	    task_thread_info(mvp)->cpu != cpu_of(rq) ||
+	    mvp->se.sched_delayed ||
+	    (sched_proxy_exec() && READ_ONCE(mvp->blocked_on.lock)))
+		return;
 
 	*p = mvp;
 

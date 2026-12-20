@@ -219,10 +219,10 @@ static void inject_sleep(struct walt_task_struct *wts)
 	 * updating and reading clock will not hurt here as this cpu is
 	 * already in yield cycle not doing anything significant.
 	 */
-	rq_lock_irqsave(rq, &rf);
+	rq = task_rq_lock(current, &rf);
 	update_rq_clock(rq);
-	rq_unlock_irqrestore(rq, &rf);
 	current_ts = rq->clock;
+	task_rq_unlock(rq, current, &rf);
 	if (current_ts > wts->yield_ts + MIN_FRAME_YIELD_INTERVAL_NSEC) {
 		frame = frame_from_ravg_window();
 		delta = current_ts - wts->yield_ts;
