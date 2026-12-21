@@ -717,7 +717,8 @@ void perfmgr_do_policy(struct connected_buffer *cur)
 				if (((cur->rescue_keep_count >= cur->rescue_keep_total_count) ||
 					 (cons_no_j_cnt &&
 					  (cur->keep_continus_count > cons_no_j_cnt))) &&
-					((current_time - last_limit_time) * (cur->target_fps) > (scaling_c * M * M))) {
+					((ktime_to_us(ktime_sub(current_time, last_limit_time)) *
+					  (cur->target_fps)) > ((s64)scaling_c * M * M))) {
 					jank_happened = 0;
 					cur->rescue_keep_count = 0;
 					cur->keep_continus_count = 0;
