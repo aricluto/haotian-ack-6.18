@@ -11,17 +11,17 @@ Xiaomi 15 Pro (`haotian` / SM8750) — Android Common Kernel **6.18.39** bring-u
 | --- | --- |
 | `kernel-6.18` | GKI 6.18 core kernel (default branch, synced at `ac7a8c27e` + README) |
 | `sm8750-modules` | Out-of-tree Qualcomm / Xiaomi kernel modules (synced at `e223e54`) |
-| `meta` | Build/pack scripts, configs, `walt-618/`, `mihw-618/`, and authoritative `mitee_dlkm` (`out-mitee-ida/recon/`, synced at `087b37b`) |
+| `meta` | Build/pack scripts, configs, `walt-618/`, `mihw-618/`, and authoritative `mitee_dlkm` (`out-mitee-ida/recon/`, synced at `ceade5f`) |
 
 ## Working / Fixed
 
-- **Boot & Stability**: Boots cleanly to Android with **532** staged / **531** loaded modules (`5` coresight excluded); `Oops: 0`, `Kernel panic: 0`, `Bad page state: 0`, `soft lockup: 0`, `vip replace: 0`, `double dequeue: 0`, real `BUG: 0`. Fixed ACK 6.18 `CONFIG_SCHED_PROXY_EXEC=y` hard-freeze deadlock by passing **`sched_proxy_exec=0`** in `vendor_cmdline` (`meta` `087b37b`), `of_iommu` NULL crash, and MiTEE stack-protector panic.
+- **Boot & Stability**: Boots cleanly to Android with **532** staged / **531** loaded modules (`5` coresight excluded); `Oops: 0`, `Kernel panic: 0`, `Bad page state: 0`, `soft lockup: 0`, `vip replace: 0`, `double dequeue: 0`, real `BUG: 0`. Fixed ACK 6.18 `CONFIG_SCHED_PROXY_EXEC=y` hard-freeze deadlock by passing **`sched_proxy_exec=0`** in `vendor_cmdline` (`meta` `ceade5f`), `of_iommu` NULL crash, and MiTEE stack-protector panic.
 - **Scheduler (`sched-walt`)**: Ported to ACK 6.18 (`task_struct.android_vendor_data1` expanded to 64 `u64`s in `8727a54c5`, `walt-618/` on `meta` `52f3b36`..`758845d`); `policy0`/`policy6` both run `walt` governor. Fixed `sched_delayed` ordering & `WALT-BUG` accounting / `BUG_ON` removals (`60d941d`, `1a1dd18`, `758845d`), aligned `fstat`/`pkg_load`/`metis_choose_cpu_args`/`plat_mi_set_next_freq`/`plat_game_should_skip_migrate` against stock `sched-walt.ko` (`e95f2df`), and disabled `CONFIG_SCHED_PROXY_EXEC` at runtime (`sched_proxy_exec=0`) to avoid AB-BA deadlocks with Xiaomi/WALT/QOS hooks.
-- **Xiaomi / QTI `mihw-618/` Stack** (`meta` `2386220`..`087b37b`, kernel exports/SCMI/hooks `a6756c627`, `dc57b412c`):
+- **Xiaomi / QTI `mihw-618/` Stack** (`meta` `2386220`..`ceade5f`, kernel exports/SCMI/hooks `a6756c627`, `dc57b412c`):
   - **34 module directories** ported and auto-loaded cleanly (`vendor_ramdisk` + `vendor_dlkm`): `plat_common`, `perf_actuator`, `mist`, `rtg`, `vip_sched`, `xr_qi`, `xr_qs`, `mpam*` (`cpu_mpam`, `platform_mpam`, `slc_mpam`, `mpam_msc*` — all 5 devices bound), `dcvs_scmi` (`qti_dmof_scmi`, `dynpf_scmi`, `cpufreq_stats_scmi_v2/v3`), `cdsprm`, `mem_hooks`/`mem-offline`, `mi_mempool`, `mi_wmark`, `dynamic_readahead`, `scene_swappiness`, `mi_dcvs_arbi`, `sched-penalty`, `perfmgr`, `mi_wq_dynamic_priority`, `millet_*` + `binder_gki`, `mi_game`, plus newly ported `unfairmem`, `mi_reclaim`, `perf_helper`, `thermal_pause`, `lz4asm`, and `mi_mtmr` (`1e6e9cb`, `902ce8d`).
   - **Key 6.18 fixes verified**:
     - `rtg` / `walt_related_thread_group` 16 B heap OOB (`88 B` in `kmalloc-96` vs `104 B`) and `vip_sched` `sched_delayed` / `rq->curr` lifecycle under `PROXY_EXEC` (`1a1dd18`, `94400b0`).
-    - `mi_mempool` returning frozen pages (`set_page_count(page, 0)`) cleared `nonzero _refcount` (`94400b0`); initializing `CONFIG_MM_ID` fields (`folio->_mm_ids = 0`, `_mm_id_mapcount[0/1] = -1`) in `prep_compound_head()` cleared `BUG: Bad page state: nonzero mm mapcount 0` (`087b37b`).
+    - `mi_mempool` returning frozen pages (`set_page_count(page, 0)`) cleared `nonzero _refcount` (`94400b0`); initializing `CONFIG_MM_ID` fields (`folio->_mm_ids = 0`, `_mm_id_mapcount[0/1] = -1`) in `prep_compound_head()` cleared `BUG: Bad page state: nonzero mm mapcount 0` (`9241d0c`).
     - `perfmgr` fixes: ioctl/gpu show, policy refcount leak, `MIN_FREQ` clamp, remap `kstrdup` leak, and `scaling_c` ns/us cooldown mismatch (`62eafb9`, `50f3543`, `51bd770`).
     - `mist` fixes: prevent `u32` overflow at 4.32 GHz and clamp `min_stall` (`d6c3b54`).
     - `lz4_decompress_bypass` & `del_page_from_lrulist` vendor trace hooks added (`dc57b412c`) for `lz4asm` and `mi_mtmr`.
@@ -58,7 +58,7 @@ Xiaomi 15 Pro (`haotian` / SM8750) — Android Common Kernel **6.18.39** bring-u
 | Low | **WALT non-fatal `WALT-BUG` counters** | Occasional `pds > pds_sum` (early boot) and `src_crs/src_prs < task_contrib` warnings remain print-only (`walt_debug_initial_values()`). |
 | Low | **`mihw-618` follow-up checks** | Extended soak on full 532-module build + `mi_mempool` `CONFIG_MM_ID` fix, `perfmgr` in-game test (`perfmgr_enable=0` daily), `dynpf_scmi` / `cpufreq_stats_scmi_v2` userspace interface check, and `millet_monitor` `getopt` AVC. |
 | Low | **ZRAM compression** | `zram0` currently defaults to `[lzo-rle]`; test switching to `lz4` (with `lz4asm`) + `recomp_algorithm=zstd`. |
-| Planned | **`proxy_exec` compatibility** | Currently disabled via `sched_proxy_exec=0` in `vendor_cmdline` (`meta` `087b37b`); audit `CONFIG_SCHED_PROXY_EXEC=n` kernel option vs fixing Xiaomi/WALT/QOS hook locking. |
+| Planned | **`proxy_exec` compatibility** | Currently disabled via `sched_proxy_exec=0` in `vendor_cmdline` (`meta` `ceade5f`); audit `CONFIG_SCHED_PROXY_EXEC=n` kernel option vs fixing Xiaomi/WALT/QOS hook locking. |
 | Low | **Unverified peripherals** | Camera full CIT/video/photo re-test (incl. 5x tele), face unlock UI enrollment/recognition, headphone jack, OTG, wireless/reverse charging, DP output, magnetic hall sensor. |
 
 ## Build Guide
