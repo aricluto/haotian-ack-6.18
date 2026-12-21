@@ -303,13 +303,13 @@ static void cpufreq_adjust_notify(struct cpufreq_policy *policy)
 			ib_min = policy->cpuinfo.min_freq;
 	}
 
-	ib_max = clamp_val(ib_max, MIN_FREQ, policy->cpuinfo.max_freq);
+	ib_max = clamp_val(ib_max, policy->cpuinfo.min_freq, policy->cpuinfo.max_freq);
 	req = &per_cpu(qos_max_req, cpu);
 	ret = freq_qos_update_request(req, ib_max);
 	if (ret < 0)
 		pr_err("Failed to update freq constraint in boost_adjust: %d\n", ib_max);
 
-	ib_min = clamp_val(ib_min, MIN_FREQ, policy->cpuinfo.max_freq);
+	ib_min = clamp_val(ib_min, policy->cpuinfo.min_freq, policy->cpuinfo.max_freq);
 	req = &per_cpu(qos_min_req, cpu);
 	ret = freq_qos_update_request(req, ib_min);
 	if (ret < 0)
@@ -339,6 +339,7 @@ static void update_policy_online(void)
 			}
 			cpumask_andnot(&online_cpus, &online_cpus, policy->related_cpus);
 			cpufreq_adjust_notify(policy);
+			cpufreq_cpu_put(policy);
 		}
 	}
 	put_online_cpus();
@@ -865,6 +866,7 @@ int perfmgr_policy_init(void)
 			return -ESRCH;
 		}
 		ret = freq_qos_add_request(&policy->constraints, req, FREQ_QOS_MAX, FREQ_QOS_MAX_DEFAULT_VALUE);
+		cpufreq_cpu_put(policy);
 		if (ret < 0) {
 			pr_err("%s: Failed to add freq constraint (%d)\n", __func__, ret);
 			return ret;
@@ -877,6 +879,7 @@ int perfmgr_policy_init(void)
 			return -ESRCH;
 		}
 		ret = freq_qos_add_request(&policy->constraints, req, FREQ_QOS_MIN, FREQ_QOS_MIN_DEFAULT_VALUE);
+		cpufreq_cpu_put(policy);
 		if (ret < 0) {
 			pr_err("%s: Failed to add freq constraint (%d)\n", __func__, ret);
 			return ret;

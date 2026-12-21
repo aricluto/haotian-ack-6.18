@@ -86,22 +86,32 @@ static int perfmgr_ddrfreq_remap_set(const char *buf,
 	sptr = str;
 	for (i = 0; i < MAX_REMAP; i++) {
 		token = strsep(&sptr, ":");
-		if (!token)
-			return -EINVAL;
+		if (!token) {
+			ret = -EINVAL;
+			goto out;
+		}
 		ret = kstrtouint(token, 10, &val);
-		if (ret < 0)
-			return -EINVAL;
+		if (ret < 0) {
+			ret = -EINVAL;
+			goto out;
+		}
 		val = max(val, 0U);
 		val = min(val, U32_MAX);
 		ddr_remap_table[i].cpufreq_khz = val;
 		token = strsep(&sptr, " ");
-		if (!token)
-			return -EINVAL;
+		if (!token) {
+			ret = -EINVAL;
+			goto out;
+		}
 		ret = kstrtouint(token, 10, &val);
-		if (ret < 0)
-			return -EINVAL;
+		if (ret < 0) {
+			ret = -EINVAL;
+			goto out;
+		}
 		ddr_remap_table[i].dcvsfreq_khz = val;
 	}
+out:
+	kfree(str);
 	return ret;
 }
 
@@ -118,22 +128,32 @@ static int perfmgr_l3freq_remap_set(const char *buf,
 	sptr = str;
 	for (i = 0; i < MAX_REMAP; i++) {
 		token = strsep(&sptr, ":");
-		if (!token)
-			return -EINVAL;
+		if (!token) {
+			ret = -EINVAL;
+			goto out;
+		}
 		ret = kstrtouint(token, 10, &val);
-		if (ret < 0)
-			return -EINVAL;
+		if (ret < 0) {
+			ret = -EINVAL;
+			goto out;
+		}
 		val = max(val, 0U);
 		val = min(val, U32_MAX);
 		l3_remap_table[i].cpufreq_khz = val;
 		token = strsep(&sptr, " ");
-		if (!token)
-			return -EINVAL;
+		if (!token) {
+			ret = -EINVAL;
+			goto out;
+		}
 		ret = kstrtouint(token, 10, &val);
-		if (ret < 0)
-			return -EINVAL;
+		if (ret < 0) {
+			ret = -EINVAL;
+			goto out;
+		}
 		l3_remap_table[i].dcvsfreq_khz = val;
 	}
+out:
+	kfree(str);
 	return ret;
 }
 
