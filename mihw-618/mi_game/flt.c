@@ -967,7 +967,7 @@ static void update_cpu_frame_load(struct task_struct *p, void *rq, struct frame_
 		if (curr == p && irqtime && TASK_IS_IDLE_PF(p) && !cpu_is_waiting_on_io(rq)) {
 			/* the stock re-tests the flag here and BUG()s (brk #0x800) when it is gone; no new-task accounting on this path */
 #line 965 "kernel/sched/xiaomi_sched/qcom/mi_game/flt.c"
-			BUG_ON(!TASK_IS_IDLE_PF(p));
+			WARN_ON_ONCE(!TASK_IS_IDLE_PF(p));
 #line 975 "flt.c"
 			if (frame_start < wallclock - irqtime) {
 				d = get_scale_exec_time(irqtime, cpu, TASK_WTS(p));

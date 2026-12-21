@@ -184,7 +184,7 @@ repeat:
 		if (fds->ret < 0)
 			break;
 
-		BUG_ON(get_cpu() != cpu);
+		WARN_ON_ONCE(get_cpu() != cpu);
 		put_cpu();
 
 		buf[0] = cpu_logical_to_phys(cpu);

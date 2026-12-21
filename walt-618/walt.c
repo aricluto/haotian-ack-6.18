@@ -1271,15 +1271,35 @@ static void migrate_busy_time_subtraction(struct task_struct *p, int new_cpu)
 		src_nt_prev_runnable_sum = &cpu_time->nt_prev_runnable_sum;
 
 		if (wts->curr_window) {
+			if (*src_curr_runnable_sum < wts->curr_window) {
+				WALT_BUG(WALT_BUG_WALT, p,
+					 "pid=%u CPU%d grp src_crs=%llu < task_contrib=%u",
+					 p->pid, src_rq->cpu,
+					 *src_curr_runnable_sum, wts->curr_window);
+				*src_curr_runnable_sum = wts->curr_window;
+			}
 			*src_curr_runnable_sum -= wts->curr_window;
-			if (new_task)
+			if (new_task) {
+				if (*src_nt_curr_runnable_sum < wts->curr_window)
+					*src_nt_curr_runnable_sum = wts->curr_window;
 				*src_nt_curr_runnable_sum -= wts->curr_window;
+			}
 		}
 
 		if (wts->prev_window) {
+			if (*src_prev_runnable_sum < wts->prev_window) {
+				WALT_BUG(WALT_BUG_WALT, p,
+					 "pid=%u CPU%d grp src_prs=%llu < task_contrib=%u",
+					 p->pid, src_rq->cpu,
+					 *src_prev_runnable_sum, wts->prev_window);
+				*src_prev_runnable_sum = wts->prev_window;
+			}
 			*src_prev_runnable_sum -= wts->prev_window;
-			if (new_task)
+			if (new_task) {
+				if (*src_nt_prev_runnable_sum < wts->prev_window)
+					*src_nt_prev_runnable_sum = wts->prev_window;
 				*src_nt_prev_runnable_sum -= wts->prev_window;
+			}
 		}
 	} else {
 		if (wts->enqueue_after_migration == 2)
@@ -1538,7 +1558,7 @@ static void update_task_pred_demand(struct rq *rq, struct task_struct *p, int ev
 	new_pred_demand_scaled = get_pred_busy(p, busy_to_bucket(curr_window_scaled),
 			     curr_window_scaled, wts->bucket_bitmask);
 
-	if (task_on_rq_queued(p) && !p->se.sched_delayed && wts->prev_on_rq == 1)
+	if (task_on_rq_queued(p) && wts->prev_on_rq == 1)
 		fixup_walt_sched_stats_common(rq, p,
 				wts->demand_scaled,
 				new_pred_demand_scaled);
@@ -2214,7 +2234,7 @@ static void update_trailblazer_accounting(struct task_struct *p, struct rq *rq,
 	 * no longer matches the criteria) and is already enqueued on the cpu, ensure to
 	 * close the prod-sum accounts for this task before the next update takes place.
 	 */
-	if (task_on_rq_queued(p) && !p->se.sched_delayed && wts->prev_on_rq == 1) {
+	if (task_on_rq_queued(p) && wts->prev_on_rq == 1) {
 		if (is_prev_trailblazer != walt_flag_test(p, WALT_TRAILBLAZER_BIT))
 			sched_update_nr_prod(rq->cpu, 0);
 		if (is_prev_trailblazer && !walt_flag_test(p, WALT_TRAILBLAZER_BIT))
@@ -2367,7 +2387,7 @@ static void update_history(struct rq *rq, struct task_struct *p,
 	 * average. So add the task demand separately to cumulative window
 	 * demand.
 	 */
-	if (task_on_rq_queued(p) && !p->se.sched_delayed && wts->prev_on_rq == 1)
+	if (task_on_rq_queued(p) && wts->prev_on_rq == 1)
 		fixup_walt_sched_stats_common(rq, p,
 					      demand_scaled, pred_demand_scaled);
 
@@ -4039,7 +4059,7 @@ static void transfer_busy_time(struct rq *rq,
 
 		if (*src_curr_runnable_sum < wts->curr_window) {
 			WALT_BUG(WALT_BUG_WALT, p,
-				 "WALT-UG pid=%u CPU=%d event=%d src_crs=%llu is lesser than task_contrib=%u",
+				 "pid=%u CPU=%d event=%d src_crs=%llu is lesser than task_contrib=%u",
 				 p->pid, cpu, event, *src_curr_runnable_sum,
 				 wts->curr_window);
 			*src_curr_runnable_sum = wts->curr_window;

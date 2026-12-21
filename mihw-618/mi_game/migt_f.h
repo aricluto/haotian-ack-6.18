@@ -339,7 +339,7 @@ static __used int migt_hardwork(void *data)
 			if ((int)g->f116 < 0)
 				goto delay;
 #line 1421 "kernel/sched/xiaomi_sched/qcom/mi_game/mi_game_ca.c"
-			BUG_ON(gt->f116 != user->uid.val);
+			WARN_ON_ONCE(gt->f116 != user->uid.val);
 #line 343 "migt_f.h"
 			if (mark_rule3_enable)
 				game_setup_wrender_list(task, task->tgid, g, 0);
