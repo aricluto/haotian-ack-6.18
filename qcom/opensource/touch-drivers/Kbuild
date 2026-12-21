@@ -9,7 +9,7 @@ ifneq ($(filter y,$(CONFIG_XIAOMI_TOUCH_SYNA_TCM2) $(CONFIG_XIAOMI_TOUCH_GOODIX_
 $(error External Xiaomi controller selections must be m, not y)
 endif
 subdir-ccflags-y += -DTOUCH_THP_SUPPORT -DTOUCH_FOD_SUPPORT
-subdir-ccflags-y += -DTOUCH_KNOCK_SUPPORT -DTOUCH_SENSORHUB_SUPPORT
+subdir-ccflags-y += -DTOUCH_KNOCK_SUPPORT
 obj-m += xiaomi/
 obj-$(CONFIG_XIAOMI_TOUCH_SYNA_TCM2) += o2/
 obj-$(CONFIG_XIAOMI_TOUCH_GOODIX_9916K) += goodix_9916k/

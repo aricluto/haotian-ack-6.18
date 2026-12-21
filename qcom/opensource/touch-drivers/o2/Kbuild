@@ -2,7 +2,7 @@
 ccflags-y += -I$(src)
 ccflags-y += -I$(src)/tcm
 ccflags-y += -DTOUCH_THP_SUPPORT -DTOUCH_FOD_SUPPORT
-ccflags-y += -DTOUCH_SENSORHUB_SUPPORT -DTOUCH_SPI_CS_CLK_DELAY
+ccflags-y += -DTOUCH_SPI_CS_CLK_DELAY
 ccflags-y += -DCONFIG_TRUSTED_TOUCH
 obj-$(CONFIG_XIAOMI_TOUCH_SYNA_TCM2) += synaptics_tcm2.o
 synaptics_tcm2-y := syna_tcm2.o syna_tcm2_cdev.o \

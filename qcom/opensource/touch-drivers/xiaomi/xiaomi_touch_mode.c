@@ -772,18 +772,6 @@ static void xiaomi_touch_set_mode_value(common_data_t *common_data)
 	case Touch_Nonui_Mode:
 		touch_mode[touch_id][mode][GET_CUR_VALUE] = val;
 		LOG_INFO("Touch_Nonui_Mode value [%d]", val);
-#ifdef TOUCH_SENSORHUB_SUPPORT
-	if (sensorhub_nonui_enable) {
-		LOG_INFO("ssh status:%d", xiaomi_touch_data->ssh_status);
-		if (val != 2 && !xiaomi_touch_data->ssh_status && (xiaomi_get_gesture_type(touch_id) & GESTURE_LONGPRESS_EVENT) != 0) {
-			LOG_INFO("enable sensor again\n");
-			xiaomi_touch_queue_work(touch_id, xiaomi_touch_data->event_wq,
-						&switch_mode_work[touch_id]);
-		}
-		LOG_INFO("support sensorhub,skip switch ic state in ap\n");
-		return;
-	}
-#endif
 		xiaomi_touch_queue_work(touch_id, xiaomi_touch_data->event_wq,
 					&switch_mode_work[touch_id]);
 		break;
