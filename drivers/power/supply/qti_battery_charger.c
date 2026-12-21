@@ -701,7 +701,16 @@ static void handle_message(struct battery_chg_dev *bcdev, void *data,
 		pst = &bcdev->psy_list[PSY_TYPE_USB];
 		if (validate_message(bcdev, resp_msg, len) &&
 		    resp_msg->property_id < pst->prop_count) {
-			pst->prop[resp_msg->property_id] = resp_msg->value;
+			u32 val = resp_msg->value;
+
+			/*
+			 * 6.18 inserted PD_SPR_AVS (9) and PD_PPS_SPR_AVS (10)
+			 * before APPLE_BRICK_ID (now 11); ADSP firmware still
+			 * reports 6.6's enum value 9 for APPLE_BRICK_ID.
+			 */
+			if (resp_msg->property_id == USB_ADAP_TYPE && val == 9)
+				val = POWER_SUPPLY_USB_TYPE_APPLE_BRICK_ID;
+			pst->prop[resp_msg->property_id] = val;
 			ack_set = true;
 		}
 
