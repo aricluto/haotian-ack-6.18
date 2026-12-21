@@ -1220,6 +1220,16 @@ static void migrate_busy_time_subtraction(struct task_struct *p, int new_cpu)
 	if (!p->on_rq && READ_ONCE(p->__state) != TASK_WAKING)
 		return;
 
+	/*
+	 * set_task_cpu() can be called more than once before enqueue_task()
+	 * while a task is waking; avoid double-subtracting from a rq that
+	 * does not hold this task's busy-time contribution.
+	 */
+	if (wts->enqueue_after_migration) {
+		wts->new_cpu = new_cpu;
+		return;
+	}
+
 	pstate = READ_ONCE(p->__state);
 
 	if (pstate == TASK_WAKING)
@@ -1272,10 +1282,13 @@ static void migrate_busy_time_subtraction(struct task_struct *p, int new_cpu)
 
 		if (wts->curr_window) {
 			if (*src_curr_runnable_sum < wts->curr_window) {
-				WALT_BUG(WALT_BUG_WALT, p,
-					 "pid=%u CPU%d grp src_crs=%llu < task_contrib=%u",
-					 p->pid, src_rq->cpu,
-					 *src_curr_runnable_sum, wts->curr_window);
+				static DEFINE_RATELIMIT_STATE(crs_rs, 10 * HZ, 2);
+
+				if (__ratelimit(&crs_rs))
+					WALT_BUG(WALT_BUG_WALT, p,
+						 "pid=%u CPU%d grp src_crs=%llu < task_contrib=%u",
+						 p->pid, src_rq->cpu,
+						 *src_curr_runnable_sum, wts->curr_window);
 				*src_curr_runnable_sum = wts->curr_window;
 			}
 			*src_curr_runnable_sum -= wts->curr_window;
@@ -1288,10 +1301,13 @@ static void migrate_busy_time_subtraction(struct task_struct *p, int new_cpu)
 
 		if (wts->prev_window) {
 			if (*src_prev_runnable_sum < wts->prev_window) {
-				WALT_BUG(WALT_BUG_WALT, p,
-					 "pid=%u CPU%d grp src_prs=%llu < task_contrib=%u",
-					 p->pid, src_rq->cpu,
-					 *src_prev_runnable_sum, wts->prev_window);
+				static DEFINE_RATELIMIT_STATE(prs_rs, 10 * HZ, 2);
+
+				if (__ratelimit(&prs_rs))
+					WALT_BUG(WALT_BUG_WALT, p,
+						 "pid=%u CPU%d grp src_prs=%llu < task_contrib=%u",
+						 p->pid, src_rq->cpu,
+						 *src_prev_runnable_sum, wts->prev_window);
 				*src_prev_runnable_sum = wts->prev_window;
 			}
 			*src_prev_runnable_sum -= wts->prev_window;
