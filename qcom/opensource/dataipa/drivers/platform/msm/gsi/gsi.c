@@ -3516,7 +3516,8 @@ int gsi_start_channel(unsigned long chan_hdl)
 		GSIERR("chan=%lu timed out, unexpected state=%u\n",
 			chan_hdl, ctx->state);
 		gsi_dump_ch_info(chan_hdl);
-		GSI_ASSERT();
+		mutex_unlock(&gsi_ctx->mlock);
+		return -GSI_STATUS_ERROR;
 	}
 
 	GSIDBG("GSI Channel=%lu Start success\n", chan_hdl);
