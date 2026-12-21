@@ -221,7 +221,7 @@ EXPORT_SYMBOL_GPL(mi_dflt_get_latency_enable);
 int mist_update_ddr_freq(int cid, int target_freq)
 {
 	unsigned int min_stall = mist_soc_min_stall;
-	unsigned int tmp;
+	u64 tmp;
 	struct frame_load *rec;
 	int new_freq;
 	int i;
@@ -244,8 +244,10 @@ int mist_update_ddr_freq(int cid, int target_freq)
 		}
 	}
 
-	tmp = (1024 - min_stall) * target_freq;
-	new_freq = tmp >> 10;
+	if (min_stall > 1024)
+		min_stall = 1024;
+	tmp = (u64)(1024 - min_stall) * (u64)(target_freq > 0 ? target_freq : 0);
+	new_freq = (int)(tmp >> 10);
 	if (unlikely(dflt_debug))
 		pr_info("%s enter cid: %d, target_freq:%d, frame_index %llu, new freq:%d, min_stall = %u, mist_commit_mask = %d mist_cluster_mask=%d \n",
 			__func__, cid, target_freq, frame_index, new_freq, min_stall,
