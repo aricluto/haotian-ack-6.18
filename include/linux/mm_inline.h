@@ -400,6 +400,7 @@ void lruvec_del_folio(struct lruvec *lruvec, struct folio *folio)
 	if (lru_gen_del_folio(lruvec, folio, false))
 		return;
 
+	trace_android_vh_del_page_from_lrulist(folio, false, lru);
 	if (lru != LRU_UNEVICTABLE)
 		list_del(&folio->lru);
 	update_lru_size(lruvec, lru, folio_zonenum(folio),

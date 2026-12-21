@@ -42,6 +42,7 @@
 #include <trace/hooks/hung_task.h>
 #include <trace/hooks/iommu.h>
 #include <trace/hooks/logbuf.h>
+#include <trace/hooks/lz4_decompress.h>
 #include <trace/hooks/madvise.h>
 #include <trace/hooks/mm.h>
 #include <trace/hooks/mmc.h>
@@ -334,6 +335,7 @@ EXPORT_TRACEPOINT_SYMBOL_GPL(android_vh_customize_ractl);
 EXPORT_TRACEPOINT_SYMBOL_GPL(android_vh_customize_swapin_gfp_mask);
 EXPORT_TRACEPOINT_SYMBOL_GPL(android_vh_customize_thp_gfp_orders);
 EXPORT_TRACEPOINT_SYMBOL_GPL(android_vh_dd_dispatch_request_bypass);
+EXPORT_TRACEPOINT_SYMBOL_GPL(android_vh_del_page_from_lrulist);
 EXPORT_TRACEPOINT_SYMBOL_GPL(android_vh_direct_reclaim_begin);
 EXPORT_TRACEPOINT_SYMBOL_GPL(android_vh_direct_reclaim_end);
 EXPORT_TRACEPOINT_SYMBOL_GPL(android_vh_dma_buf_release);
@@ -489,6 +491,7 @@ EXPORT_TRACEPOINT_SYMBOL_GPL(android_vh_lru_gen_add_folio_skip);
 EXPORT_TRACEPOINT_SYMBOL_GPL(android_vh_lru_gen_del_folio_skip);
 EXPORT_TRACEPOINT_SYMBOL_GPL(android_vh_lruvec_add_folio);
 EXPORT_TRACEPOINT_SYMBOL_GPL(android_vh_lruvec_del_folio);
+EXPORT_TRACEPOINT_SYMBOL_GPL(android_vh_lz4_decompress_bypass);
 EXPORT_TRACEPOINT_SYMBOL_GPL(android_vh_madvise_cold_or_pageout_abort);
 EXPORT_TRACEPOINT_SYMBOL_GPL(android_vh_madvise_pageout_bypass);
 EXPORT_TRACEPOINT_SYMBOL_GPL(android_vh_madvise_pageout_return_error);
