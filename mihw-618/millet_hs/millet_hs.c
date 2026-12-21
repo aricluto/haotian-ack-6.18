@@ -37,6 +37,7 @@ static void hs_recv_hook(void *nouse, unsigned int len)
 {
 	struct millet_data data;
 
+	memset(&data, 0, sizeof(data));
 	millet_sendmsg(HANDSHK_TYPE, current, &data);
 }
 

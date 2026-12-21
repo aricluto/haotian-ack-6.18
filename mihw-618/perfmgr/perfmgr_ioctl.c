@@ -50,7 +50,7 @@ static long device_ioctl(struct file *filp, unsigned int cmd, unsigned long arg)
 	struct _BUFFER_PACKAGE smsg;
 
 	msg = &smsg;
-	if (__copy_from_user(msg, msgUM, sizeof(struct _BUFFER_PACKAGE))) {
+	if (copy_from_user(msg, msgUM, sizeof(struct _BUFFER_PACKAGE))) {
 		ret = -EFAULT;
 		goto ret_ioctl;
 	}
@@ -96,7 +96,7 @@ static int gpu_load_show(struct seq_file *m, void *v)
 {
 	seq_printf(m, "1 gpu load history\n");
 	show_gpu_load(m, v);
-	return 1;
+	return 0;
 }
 
 static int gpu_open(struct inode *inode, struct file *file)

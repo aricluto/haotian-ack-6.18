@@ -790,8 +790,12 @@ void vip_sched_replace_next_task_fair(struct rq *rq, struct task_struct **p,
 		task->on_rq == 0 || task->on_rq == TASK_ON_RQ_MIGRATING ||
 		task_cpu(task) != cpu_of(rq))) {
 		atomic_inc(&sys_vip_stats.replace_bad_state);
-		panic("replace task error, pid=%d, on_cpu=%d, on_rq=%d, task_cpu=%d, cpu=%d\n",
-				task->pid, task->on_cpu, task->on_rq, task_cpu(task), cpu_of(rq));
+		WARN_ONCE(1, "replace task error, pid=%d, on_cpu=%d, on_rq=%d, delayed=%d, task_cpu=%d, cpu=%d\n",
+				task->pid, task->on_cpu, task->on_rq,
+				task->se.sched_delayed, task_cpu(task), cpu_of(rq));
+		trace_vip_replace_next_task(task, vip ? vip->prio : 0,
+				picked ? picked->pid : -1, 0);
+		return;
 	}
 
 	now = rq_clock(rq);
