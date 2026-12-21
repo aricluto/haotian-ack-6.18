@@ -50,6 +50,8 @@ EXCLUDE_MODULES = {
     "coresight-etm4x.ko",
     "coresight-trbe.ko",
 }
+# Workaround for ACK 6.18 proxy_exec deadlock with Xiaomi/WALT scheduler hooks.
+EXTRA_VENDOR_CMDLINE = "sched_proxy_exec=0"
 KERNEL_IMAGE = os.path.join(OUT, "arch/arm64/boot/Image")
 STAGING = os.path.join(ROOT, "out-images-618", "staging")
 IMAGES = os.path.join(ROOT, "out-images-618")
@@ -512,6 +514,9 @@ def build_vendor_boot_image(workdir, vendor_boot_out, staging_vrdir):
         if t == "--vendor_ramdisk_fragment":
             new_tokens += [t, new_paths[fi]]
             fi += 1
+        elif t == "--vendor_cmdline" and EXTRA_VENDOR_CMDLINE:
+            v = ((v or "").strip() + " " + EXTRA_VENDOR_CMDLINE).strip()
+            new_tokens += [t, v]
         else:
             new_tokens += [t, v]
         i += 2
@@ -844,6 +849,8 @@ def verify_all(args):
                     "--vendor_cmdline", "--board"):
             ov = opt_val(orig_vt, opt)
             nv = opt_val(new_vt, opt)
+            if opt == "--vendor_cmdline" and EXTRA_VENDOR_CMDLINE:
+                ov = ((ov or "").strip() + " " + EXTRA_VENDOR_CMDLINE).strip()
             if ov != nv:
                 die("vendor_boot header option %s changed: %r -> %r" %
                     (opt, ov, nv))
